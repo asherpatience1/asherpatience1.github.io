@@ -1,4 +1,3 @@
-import { colossus } from './colossus.js';
 import { hexfront } from './hexfront.js';
 import { cover } from './cover.js';
 import { ink } from './ink.js';
@@ -9,7 +8,7 @@ import { ink } from './ink.js';
 
 export const OBJECTS = 48, BUMPS = 64;
 
-const GAMES = { hexfront, cover, colossus };
+const GAMES = { hexfront, cover };
 
 export function createArcade({ uniforms, origin, glitch, changed, small, project }) {
     const $ = id => document.getElementById(id);
@@ -18,7 +17,7 @@ export function createArcade({ uniforms, origin, glitch, changed, small, project
     const best = id => +store.get('best-' + id) || 0;
     const bumps = uniforms.uBump.value, objects = uniforms.uObj.value;
     const held = new Set();
-    let id = null, game = null, score = 0, tapped = false, sound = store.get('sound') !== 'off', audio = null, sayTimer = 0, endedAt = 0, popAt = 0, noise = null, fresh = false;
+    let id = null, game = null, score = 0, tapped = false, sound = store.get('sound') !== 'off', audio = null, sayTimer = 0, endedAt = 0, fresh = false;
 
     const g = {
         arena: null, cam: null, small, store, running: false, over: false, keyed: false, time: 0,
@@ -37,42 +36,10 @@ export function createArcade({ uniforms, origin, glitch, changed, small, project
         add(n) { score += n; $('g-score').textContent = score.toLocaleString('en-US'); },
         status(label, value) { if ($('g-label').textContent !== label) $('g-label').textContent = label; if ($('g-value').textContent !== String(value)) $('g-value').textContent = value; },
         say(text, ms = 1300) { $('g-say').textContent = text; $('g-say').classList.remove('pop'); void $('g-say').offsetWidth; $('g-say').classList.add('pop'); clearTimeout(sayTimer); sayTimer = setTimeout(() => { $('g-say').classList.remove('pop'); }, ms); },
-        meters(hull, shield, power, foe) {           // 0 to 1; foe below 0 means there is none
-            $('m-hull').style.transform = `scaleX(${hull})`; $('m-shield').style.transform = `scaleX(${shield})`; $('m-power').style.transform = `scaleX(${power})`;
-            $('g-power').classList.toggle('ready', power >= 1 && this.running);
-            $('g-foe').hidden = foe < 0; if (foe >= 0) $('m-foe').style.transform = `scaleX(${foe})`;
-        },
         get audio() { return sound ? audio : null; },
         screen(x, y, z) { return project(origin[0] + x, y, origin[1] + z); },
-        tags(list) {                                 // labels that follow things in the scene
-            [...$('g-tags').children].forEach((el, i) => {
-                const t = list[i]; el.hidden = !t;
-                if (!t) return;
-                const [px, py] = project(origin[0] + t.x, t.y, origin[1] + t.z);
-                if (el.firstChild.textContent !== t.title) { el.firstChild.textContent = t.title; el.lastChild.textContent = t.text; }
-                el.style.transform = `translate(${px}px, ${py}px) translate(-50%, 0)`;
-            });
-        },
-        pop(size) {                                  // an explosion: filtered noise
-            const now = performance.now();
-            if (!sound || !audio || now - popAt < 45) return;
-            popAt = now;
-            if (!noise) { noise = audio.createBuffer(1, audio.sampleRate, audio.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-            const s = audio.createBufferSource(), f = audio.createBiquadFilter(), v = audio.createGain(), t = audio.currentTime, len = 0.18 + size * 0.6;
-            s.buffer = noise; f.type = 'lowpass'; f.frequency.setValueAtTime(1600, t); f.frequency.exponentialRampToValueAtTime(120, t + len);
-            v.gain.setValueAtTime(0.05 + size * 0.1, t); v.gain.exponentialRampToValueAtTime(0.0001, t + len);
-            s.connect(f).connect(v).connect(audio.destination); s.start(t, Math.random() * 0.2); s.stop(t + len);
-        },
         shake(power) { glitch(power); },
         scroll(m, v) { uniforms.uScroll.value = m; uniforms.uFlow.value = v; },
-        tone(freq, len, type = 'triangle') {
-            if (!sound || !audio) return;
-            const o = audio.createOscillator(), v = audio.createGain(), t = audio.currentTime;
-            o.type = type; o.frequency.setValueAtTime(freq, t);
-            if (type === 'sawtooth') o.frequency.exponentialRampToValueAtTime(30, t + len);
-            v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(0.07, t + 0.012); v.gain.exponentialRampToValueAtTime(0.0001, t + len);
-            o.connect(v).connect(audio.destination); o.start(t); o.stop(t + len + 0.05);
-        },
         pause(title, text, button) { if (this.running) { this.running = false; held.clear(); card(title, text, button); } },
         end(reason, text, button) {
             if (!this.running) return;
@@ -102,12 +69,10 @@ export function createArcade({ uniforms, origin, glitch, changed, small, project
         g.scroll(0, 0);
         score = 0; g.over = false; g.running = false; g.keyed = false; g.cam = null; g.pointer.on = false; tapped = false;
         g.add(0); $('g-say').textContent = '';
-        g.tags([]);
         game.start(g, fresh); fresh = false;
     }
     function open(next) {
         id = next; game = GAMES[id];
-        document.body.classList.toggle('deep', !!game.deep);
         document.body.classList.toggle('table', !!game.table);
         document.body.classList.toggle('console', !!game.render);
         document.body.classList.add('playing');
@@ -128,14 +93,13 @@ export function createArcade({ uniforms, origin, glitch, changed, small, project
         document.activeElement?.blur();
         g.running = true; tapped = false;
         game.begin?.(g);
-        if (!game.table && !game.render) g.tone(220, 0.15);
     }
     function close() {
         if (!game) return;
         const was = id;
         game.stop?.();
-        game = id = null; g.running = false; g.cam = null; held.clear(); clear(); g.scroll(0, 0); g.tags([]);
-        document.body.classList.remove('playing', 'deep', 'table', 'console');
+        game = id = null; g.running = false; g.cam = null; held.clear(); clear(); g.scroll(0, 0);
+        document.body.classList.remove('playing', 'table', 'console');
         showBest();
         $('game').hidden = true;
         changed();
@@ -144,7 +108,6 @@ export function createArcade({ uniforms, origin, glitch, changed, small, project
 
     $('g-go').addEventListener('click', begin);
     $('g-new').addEventListener('click', () => { fresh = true; setup(); begin(); });
-    $('g-power').addEventListener('pointerdown', e => { e.preventDefault(); if (g.running) tapped = true; });
     $('g-exit').addEventListener('click', close);
     $('g-sound').addEventListener('click', () => { sound = !sound; store.set('sound', sound ? 'on' : 'off'); label(); if (sound && !audio) try { audio = new AudioContext(); } catch { /* no sound */ } });
     const label = () => { $('g-sound').textContent = sound ? 'Sound on' : 'Sound off'; $('g-sound').setAttribute('aria-pressed', String(sound)); };
@@ -172,15 +135,15 @@ export function createArcade({ uniforms, origin, glitch, changed, small, project
         // pointer events from the canvas, with the spot on the ground already worked out
         point(kind, e, x, z) {
             if (game.input) return game.input(g, kind, e);
-            if (!e.isPrimary) { if (kind === 'down' && game.deep && g.running) tapped = true; return; }
+            if (!e.isPrimary) return;
             Object.assign(g.pointer, { x, z, u: e.clientX / innerWidth * 2 - 1, v: 1 - e.clientY / innerHeight * 2, touch: e.pointerType !== 'mouse' });
-            if (kind === 'down') { g.pointer.id++; if (game.deep && g.running && e.pointerType === 'mouse') tapped = true; }
+            if (kind === 'down') g.pointer.id++;
             if (kind === 'leave' || kind === 'up' && e.pointerType !== 'mouse') g.pointer.on = false; else g.pointer.on = true;
             game.point?.(g, kind, e);
             if (kind === 'up' && !g.running) begin();
         },
         get cam() { return g.cam; },
-        get deep() { return !!(game?.deep || game?.input); },
+        get deep() { return !!game?.input; },
         draw(renderer, W, H) { if (!game?.render) return false; game.render(g, renderer, W, H); return true; },      // a game that draws itself
         step(dt) { ink.n = 0; if (game) { g.time += dt; for (const b of bumps) b.z = 0; for (const o of objects) o.w = 0; game.step(g, dt); } },
     };

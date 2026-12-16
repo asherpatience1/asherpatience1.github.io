@@ -779,7 +779,7 @@ canvas.addEventListener('pointermove', e => { movePointer(e); if (arcade.playing
 canvas.addEventListener('pointerleave', e => { pointer.over = false; if (arcade.playing) toGame('leave', e); });
 canvas.addEventListener('pointerdown', e => {
     movePointer(e);
-    canvas.setPointerCapture(e.pointerId);
+    if (!document.pointerLockElement) canvas.setPointerCapture(e.pointerId);      // a locked mouse cannot be captured: this throws
     if (arcade.playing) return toGame('down', e);
     findNode();
     pointer.down = true; pointer.t0 = performance.now();
