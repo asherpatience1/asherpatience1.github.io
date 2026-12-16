@@ -66,7 +66,7 @@ nav a[aria-current]::after { transform: none; }
 
 #panel { position: fixed; left: var(--edge); bottom: clamp(24px, 7vh, 80px); width: min(440px, 38vw); display: flex; flex-direction: column-reverse; align-items: flex-start; }
 #screen { width: 100%; }
-#screen { max-height: calc(100vh - 210px); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--blue) transparent; outline-offset: 12px; }
+#screen { max-height: calc(100vh - 196px); padding-bottom: 14px; margin-bottom: -14px; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--blue) transparent; outline-offset: 12px; }      /* the padding is room for text that rises into place, which would show a scroll bar */
 #panel.shut #screen { display: none; }
 #toggle {
     margin: 14px 0 -10px; padding: 10px 0; border: 0; background: none; cursor: pointer;
@@ -225,7 +225,7 @@ button.work::after { top: 23px; }
 @media (max-width: 760px), (max-aspect-ratio: 1/1) {
     body::before { background: linear-gradient(0deg, rgba(0, 0, 0, .94) 34%, rgba(0, 0, 0, .55) 46%, transparent 58%); }
     #panel { right: var(--edge); bottom: max(12px, env(safe-area-inset-bottom)); width: auto; max-width: 620px; }
-    #screen { height: 41vh; max-height: none; padding-bottom: 28px; scrollbar-width: none; -webkit-mask: linear-gradient(#000 86%, transparent); mask: linear-gradient(#000 86%, transparent); }
+    #screen { height: 41vh; max-height: none; padding-bottom: 28px; margin-bottom: 0; scrollbar-width: none; -webkit-mask: linear-gradient(#000 86%, transparent); mask: linear-gradient(#000 86%, transparent); }
     #toggle { position: absolute; right: 0; top: 2px; z-index: 1; min-height: 44px; }
     #panel.shut { height: 44px; }
     h2 { font-size: 38px; margin-bottom: 12px; }
@@ -302,8 +302,6 @@ button.work::after { top: 23px; }
     #h-info { left: 60px; right: auto; bottom: 6px; width: 320px; margin: 0; max-height: calc(100vh - 50px); }
     #h-pick div { grid-template-columns: repeat(3, 1fr); } .table #g-say { top: 46px; right: 250px; } .table #g-bar { right: 10px; }
 }
-@media (prefers-reduced-motion: reduce) { #h-shop .own::after { opacity: .5; } }
 @media (max-width: 860px) { .playing .brand h1 { display: none; } }
 @media (max-width: 380px) { #g-bar .extra { display: none; } #s-games .work strong { font-size: 16.5px; } }
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) { #s-games .work { min-height: 0; padding: 5px 20px 5px 0; } #g-bar { top: 4px; height: 40px; } #g-card { padding: 20px 0; } #g-card p { margin-bottom: 14px; } }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

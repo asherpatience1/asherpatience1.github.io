@@ -19,7 +19,6 @@ const IDS = Object.keys(NODES);
 const ORDER = ['about', 'skills', 'projects', 'games', 'contact'];       // as in the menu; IDS order is what the shaders know
 const TITLES = { about: 'About', skills: 'Skills', projects: 'Projects', games: 'Games', contact: 'Contact' };
 
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const small = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
 const SIM = small ? 160 : 256;          // particles = SIM * SIM
 const COUNT = SIM * SIM;
@@ -44,7 +43,7 @@ function showSection(id) {
     }
     $('screen').scrollTop = 0;
     const el = $('s-' + id).querySelector('h2');
-    decode = calm ? null : { el, text: TITLES[id], t0: performance.now() };
+    decode = { el, text: TITLES[id], t0: performance.now() };
 }
 
 function decodeFrame(now) {
@@ -648,10 +647,10 @@ setStage(scene, inked.material.uniforms.uAt.value);
 // ---------------------------------------------------------------------------
 
 const finalShader = {
-    uniforms: { tDiffuse: { value: null }, uTime: world.uTime, uGlitch: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uFlat: { value: calm ? 1 : 0 }, uLines: { value: 0.1 } },
+    uniforms: { tDiffuse: { value: null }, uTime: world.uTime, uGlitch: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uLines: { value: 0.1 } },
     vertexShader: quadVert,
     fragmentShader: /* glsl */`
-    uniform sampler2D tDiffuse; uniform float uTime, uGlitch, uFlat, uLines; uniform vec2 uRes; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform float uTime, uGlitch, uLines; uniform vec2 uRes; varying vec2 vUv;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main() {
         vec2 uv = vUv, c = vUv - 0.5;
@@ -662,7 +661,7 @@ const finalShader = {
         vec3 col = vec3(texture2D(tDiffuse, uv + split).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - split).b);
         col *= 1.0 - uLines * step(0.5, fract(vUv.y * uRes.y / 4.0));
         col *= 1.0 - dot(c, c) * 0.9;
-        col += (hash(vUv + fract(uTime) * (1.0 - uFlat)) - 0.5) * 0.022;
+        col += (hash(vUv + fract(uTime)) - 0.5) * 0.022;
         gl_FragColor = vec4(col, 1.0);
     }`,
 };
@@ -731,9 +730,9 @@ function depart(id) {
     simUniforms.tTo.value = shapes[id];
     origin(simUniforms.uFrom.value, current);
     origin(simUniforms.uTo.value, id);
-    mix = calm ? 1 : 0;
-    pulse(...NODES[current].pos, calm ? 0 : 1);
-    if (!calm) glitch = 1;
+    mix = 0;
+    pulse(...NODES[current].pos, 1);
+    glitch = 1;
     sinceTravel = 0;
     current = id;
 }
@@ -741,7 +740,7 @@ function depart(id) {
 // the games
 const arcade = createArcade({
     uniforms: world, origin: NODES.games.pos,
-    glitch: power => { if (!calm) glitch = power; },
+    glitch: power => { glitch = power; },
     changed: layout,
     small,
     project: (x, y, z) => { tmp.set(x, y, z).project(camera); return [(tmp.x + 1) / 2 * W, (1 - tmp.y) / 2 * H]; },
@@ -793,7 +792,7 @@ function release(e) {
     if (e.type === 'pointercancel') return;
     if (performance.now() - pointer.t0 < 250) {
         if (pointer.node) location.hash = pointer.node;
-        else if (ray.ray.intersectPlane(ground, hit) && hit.length() < 60) pulse(hit.x, hit.z, calm ? 0.3 : 0.9);
+        else if (ray.ray.intersectPlane(ground, hit) && hit.length() < 60) pulse(hit.x, hit.z, 0.9);
     } else { simUniforms.uBurst.value = 1; $('hint').classList.add('done'); }
 }
 canvas.addEventListener('pointerup', release);
@@ -866,14 +865,14 @@ function frame(now) {
     simUniforms.uMix.value = mix;
 
     // terrain follows the particles
-    const f = world.uFocus.value, go = calm ? 1 : ease(2.4, dt);
+    const f = world.uFocus.value, go = ease(2.4, dt);
     f.x += (node.pos[0] - f.x) * go;
     f.y += (node.pos[1] - f.y) * go;
     const away = Math.hypot(node.pos[0] - f.x, node.pos[1] - f.y);
     world.uMound.value += (Math.max(node.mound, Math.min(away * 0.12, 1)) - world.uMound.value) * ease(3, dt);
     world.uPlateau.value += ((away < 4 && node.plateau || 0) - world.uPlateau.value) * ease(3, dt);
     world.uWell.value += ((away < 3 ? node.well : 0) - world.uWell.value) * ease(node.well ? 1.8 : 5, dt);
-    world.uReveal.value = calm ? 100 : Math.min(100, world.uReveal.value + dt * (8 + world.uReveal.value * 0.9));
+    world.uReveal.value = Math.min(100, world.uReveal.value + dt * (8 + world.uReveal.value * 0.9));
 
     if (current === 'about') stepClip(dt);
     const playing = arcade.playing;
@@ -887,18 +886,18 @@ function frame(now) {
 
     // a scan pulse now and then keeps the scene alive
     pulseAge += dt;
-    if (!calm && pulseAge > 6 && sinceTravel > 4 && !playing) pulse(f.x, f.y, 0.45);
+    if (pulseAge > 6 && sinceTravel > 4 && !playing) pulse(f.x, f.y, 0.45);
     world.uPulse.value.z = pulseAge * 9;
     world.uPulse.value.w = pulseGain * Math.exp(-pulseAge * 0.75) * Math.min(1, pulseAge * 6);
     glitch *= Math.exp(-dt * 4.5);
     finalPass.uniforms.uGlitch.value = glitch < 0.02 ? 0 : glitch;
 
     // camera: slow random drift, as the original, plus a little parallax
-    if (!calm && time > cam.next) { cam.drift = Math.random() * 6 - 3; cam.next = time + 4.5; }
+    if (time > cam.next) { cam.drift = Math.random() * 6 - 3; cam.next = time + 4.5; }
     cam.x += ((cam.drift + pointer.ndc.x * 1.6) * (node.drift || 1) - cam.x) * ease(0.55, dt);
     const tan = Math.tan(camera.fov * Math.PI / 360);
     const dist = Math.max(node.size[1] * H / view.fh, node.size[0] * H / view.fw) / (2 * tan) + 0.6;
-    const first = !cam.dist, follow = first || calm ? 1 : ease(1.7, dt);
+    const first = !cam.dist, follow = first ? 1 : ease(1.7, dt);
     cam.dist += (dist - cam.dist) * follow;
     if (playing) {
         const to = arcade.cam, go = ease(2.6 + Math.min(playT, 1.6) * 6, dt);      // glides in, then keeps up
@@ -912,7 +911,7 @@ function frame(now) {
     camera.position.y += (up - camera.position.y) * follow;
     camera.position.z += (f.y + flat - camera.position.z) * follow;
     tmp.set(f.x, node.look, f.y);
-    look.lerp(tmp, first || calm ? 1 : ease(3, dt));
+    look.lerp(tmp, first ? 1 : ease(3, dt));
     }
     camera.lookAt(look);
     const me = NODES.about.pos;
