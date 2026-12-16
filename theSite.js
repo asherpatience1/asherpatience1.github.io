@@ -706,22 +706,33 @@ function pulse(x, z, gain) {
 }
 const origin = (v, id) => v.set(NODES[id].pos[0], NODES[id].base, NODES[id].pos[1], IDS.indexOf(id));
 
-let leaving = null;                              // { id, at } while I am pointing the way
+const ARRIVE = 1.8;                              // seconds until I am back in view and can point
+let leaving = null;                              // { id, at } on the way out of ABOUT; at is 0 until I start pointing
 
 function travel(id) {
     if (arcade.playing) arcade.close();
     showSection(id);
     if (!shapes) { current = id; return; }
     if (leaving) {                               // changed their mind while I was pointing
-        if (id === 'about') { leaving = null; playClip(TYPING); } else leaving.id = id;      // the clip plays on
+        if (id !== 'about') {
+            if (GESTURES[id].clip !== GESTURES[leaving.id].clip) leaving.at = 0;      // point again, the right way
+            leaving.id = id;
+        }
+        else { if (leaving.at) playClip(TYPING); leaving = null; }
         return;
     }
     if (id === current) return;
-    const g = GESTURES[id];
-    if (g && current === 'about' && sinceTravel > 1.5) {
+    if (current !== 'about') depart('about');    // every trip goes by way of me, pointing
+    if (id !== 'about') leaving = { id, at: 0 };
+}
+
+function pointTheWay() {
+    if (!leaving.at && !arcade.playing) {
+        if (sinceTravel < ARRIVE) return;
+        const g = GESTURES[leaving.id];
         playClip(g.clip, g.rate);
-        leaving = { id, at: time + g.lead };
-    } else depart(id);
+        leaving.at = time + g.lead;
+    } else if (time >= leaving.at || arcade.playing) { const { id } = leaving; leaving = null; depart(id); }
 }
 
 function depart(id) {
@@ -752,7 +763,7 @@ addEventListener('hashchange', () => {
 addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || arcade.playing) return;
     const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-    if (step) location.hash = ORDER[(ORDER.indexOf(current) + step + ORDER.length) % ORDER.length];
+    if (step) location.hash = ORDER[(ORDER.indexOf(leaving ? leaving.id : current) + step + ORDER.length) % ORDER.length];
     else if (ORDER[e.key - 1]) location.hash = ORDER[e.key - 1];
 });
 
@@ -857,7 +868,7 @@ function frame(now) {
         }
     }
 
-    if (leaving && time >= leaving.at) { const { id } = leaving; leaving = null; depart(id); }
+    if (leaving) pointTheWay();
 
     const node = NODES[current];
     simUniforms.uTime.value = time;
@@ -918,7 +929,7 @@ function frame(now) {
     cam.yaw += (pointer.ndc.x * 0.08 - cam.yaw) * ease(3, dt);                  // the mouse turns me a little
     cam.tilt += (pointer.ndc.y * -0.06 - cam.tilt) * ease(3, dt);
     const round = Math.max(-0.9, Math.min(0.9, Math.atan2(camera.position.x - me[0], camera.position.z - me[1])));
-    simUniforms.uPose.value.set(round - cam.yaw, cam.tilt, leaving ? 1 : 0);
+    simUniforms.uPose.value.set(round - cam.yaw, cam.tilt, leaving?.at ? 1 : 0);
     view.sx += ((playing ? 0 : view.tx) - view.sx) * (first ? 1 : ease(3, dt));
     view.sy += ((playing ? 0 : view.ty) - view.sy) * (first ? 1 : ease(3, dt));
     camera.setViewOffset(W, H, -view.sx, -view.sy, W, H);

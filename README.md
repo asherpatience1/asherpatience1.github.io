@@ -8,7 +8,7 @@ Plain HTML, CSS and ES modules, with no build step. To run it locally: `python -
 - `games.js`: the Games section, which runs the two games
 - `hexfront.js`: an auto-battler against seven computer players. `hexwar.js` holds its rules, `cast.js` the characters and how they move, `arena.js` the place around the board, `sounds.js` the sounds, `figures.js` the outlines of the tiles, which `ink.js` draws as points along edges
 - `assets/cast/`: Hexfront's models and paintings, loaded only when it is opened. Made with Meshy
-- `cover.js`: Duck and Cover, a first-person shooter drawn like an early 3D console. `coverworld.js` draws it (low resolution, swimming textures, 15-bit colour), `coverlevels.js` holds its three stages, `coverfall.js` the falling bodies, `coversounds.js` the sounds
+- `cover.js`: Duck and Cover, a first-person shooter drawn like an early 3D console. `coverworld.js` draws it (low resolution, swimming textures, 15-bit colour), `coverlevels.js` holds its three stages, `coverfall.js` the falling bodies, `coversounds.js` the sounds, `covermusic.js` the music, which the browser works out itself
 - `assets/cover/`: its people, textures and sounds, loaded only when it is opened. Models made with Meshy; sounds are CC0 recordings from freesound.org
 - `assets/figure.bin`, `assets/figure-small.bin`: the About figure as moving points (gzip: position, then brightness, distance, glow and facing per frame)
 - `vendor/three.bundle.min.js`: the parts of Three.js r187 that the site uses, bundled with esbuild

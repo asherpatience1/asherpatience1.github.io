@@ -110,7 +110,7 @@ export class Stage {
     }
     floor(r0, f0, r1, f1, tile, { y = 0, tint = WHITE, m = 3, cut = 3 } = {}) {
         const a = this.at(r0, f0), b = this.at(r1, f0), c = this.at(r0, f1), w = Math.abs(r1 - r0), d = Math.abs(f1 - f0);
-        const tone = tint.map((v, i) => v * this.tone[i]), lay = s => s.sheet([a[0], y, a[1]], [b[0] - a[0], 0, b[1] - a[1]], [c[0] - a[0], 0, c[1] - a[1]], w / m, d / m, TILE[tile], tone, 1, 1, cut); if (y > 0.5) lay(this.s); else this.floors.push({ y, lay });
+        const tone = tint.map((v, i) => v * this.tone[i]), lay = s => s.sheet([a[0], y, a[1]], [b[0] - a[0], 0, b[1] - a[1]], [c[0] - a[0], 0, c[1] - a[1]], w / m, d / m, TILE[tile], tone, 1, 1, cut); if (y > 0.5) lay(this.s); else this.floors.push({ y, lay, x0: Math.min(a[0], b[0], c[0]), x1: Math.max(a[0], b[0], c[0]), z0: Math.min(a[1], b[1], c[1]), z1: Math.max(a[1], b[1], c[1]) });
     }
     ground() { const s = new Shapes(); this.floors.sort((a, b) => a.y - b.y); for (const f of this.floors) f.lay(s); return s.geometry(); }       // lowest first, and later over earlier
     wall(r0, f0, r1, f1, h, tile, o = {}) { this.box((r0 + r1) / 2, (f0 + f1) / 2, Math.hypot(r1 - r0, f1 - f0) + 0.3, h, o.t || 0.4, tile, { yaw: Math.atan2(f1 - f0, r1 - r0), ...o }); }

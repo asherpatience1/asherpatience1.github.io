@@ -1,5 +1,6 @@
 // The stages of Duck and Cover. A stage is a row of sections, each measured in metres from where you enter it: [to the right, forward].
-// up: how those on a walkway arrive, along it to either side (r) or from its far end (f); without it they climb.
+// up: where those on a walkway come from: behind a screen at its end, and past which corner; without it they climb. Everybody else
+// starts at the nearest place to the one given that you cannot see.
 // zone: how far you may walk to either side and forward. spots: where they take cover. waves: who comes, to which spot, from where.
 const RED = [0.80, 0.28, 0.22], BLUE = [0.34, 0.50, 0.80], GREEN = [0.36, 0.66, 0.48], OCHRE = [0.95, 0.66, 0.28], GREY = [0.8, 0.82, 0.85], DARK = [0.35, 0.36, 0.42];
 
@@ -19,12 +20,15 @@ function truck(b, r, f, yaw, tint) {
 const lift = (b, r, f, yaw = 0) => { b.box(r, f, 1.2, 0.9, 1.9, 'plain', { tint: OCHRE, y: 0.2, yaw }); b.box(r, f, 1.1, 0.1, 1.3, 'plain', { tint: DARK, y: 2.0, yaw, solid: false }); for (const x of [-0.5, 0.5]) b.box(r + x, f, 0.08, 1, 1.2, 'plain', { tint: DARK, y: 1.1, yaw, solid: false }); };
 const windows = (b, r, f0, f1, y, tile = 'window', w = 1.6, h = 1.6, step = 4) => { for (let f = f0; f <= f1; f += step) b.box(r, f, 0.5, h, w, tile, { y, fit: true, solid: false, tint: [1.3, 1.3, 1.3] }); };
 
+// between two rooms, from f0 to f1
+const passage = (b, f0, f1, tile, floor, w = 2, h = 4) => { b.floor(-w, f0, w, f1, floor); b.floor(-w, f0, w, f1, 'planks', { y: h, tint: DARK }); for (const s of [-1, 1]) b.wall(s * w, f0, s * w, f1, h, tile); };
+
 const HARBOUR = {
     name: 'The harbour', look: { sky: 0, fog: [0.42, 0.22, 0.25], haze: [26, 95], amb: [1.06, 0.90, 0.84] }, tone: [1.10, 0.92, 0.84],
     sections: [
         { time: 90, zone: [4.6, 8], exit: [0, 35],
             build(b) {
-                b.floor(-8, -9, 8, 47, 'concrete'); b.floor(-90, -60, -8, 130, 'plain', { y: -1.6, tint: [0.30, 0.17, 0.24], cut: 12 }); b.box(-8.1, 19, 0.5, 1.6, 56, 'concrete', { y: -1.6, tint: DARK, solid: false });
+                b.floor(-8, -9, 14, 47, 'concrete'); b.floor(-90, -60, -8, 130, 'plain', { y: -1.6, tint: [0.30, 0.17, 0.24], cut: 12 }); b.box(-8.1, 19, 0.5, 1.6, 56, 'concrete', { y: -1.6, tint: DARK, solid: false });
                 for (let f = -6; f < 44; f += 7) b.box(-7.5, f, 0.5, 0.6, 0.5, 'rust');
                 [RED, BLUE, OCHRE, GREEN, RED].forEach((c, i) => { can(b, 9.6, -4 + i * 8.4, true, c); if (i % 2) can(b, 9.6, -4 + i * 8.4, true, [BLUE, GREEN, RED][i >> 1], 2.6); can(b, 12.6, i * 8.4, true, GREY, 0); can(b, 12.6, i * 8.4, true, c, 2.6); });
                 b.box(-25, 18, 11, 9, 52, 'rust', { y: -2, tint: [0.75, 0.42, 0.42], solid: false, m: 5, cut: 6 }); b.box(-25, 4, 9, 7, 10, 'hangar', { y: 7, solid: false, m: 4 }); for (const y of [9, 11.4]) b.box(-20.4, 4, 0.2, 1, 8.6, 'window', { y, solid: false, m: 1.2 }); b.box(-25, 2, 3, 4, 3, 'plain', { y: 14, tint: RED, solid: false });
@@ -35,7 +39,7 @@ const HARBOUR = {
             spots: [[-3.2, 14.1], [3.4, 16.1], [-0.4, 20.8], [-5.4, 20.1], [6, 23.6], [2.8, 26.8], [-3.6, 27.6]], barrels: [[1.2, 14.2], [-2, 19.4], [4.6, 25.6]],
             waves: [[['grunt', 0, [-2, 34]], ['grunt', 1, [7.4, 19], 0.8], ['grunt', 2, [0.5, 35], 1.6]],
                 [['crate', [-6, 17], [7, 17]], ['grunt', 3, [-6, 34]], ['grunt', 4, [7.2, 27], 0.6], ['elite', 5, [0, 35], 1.4]],
-                [['grunt', [9.4, 12.8], 0, 0, 5.2], ['elite', 2, [0.5, 35], 0.5], ['grunt', 0, [-7, 30], 1], ['grunt', 6, [0, 35], 1.5]]] },
+                [['grunt', [9.4, 12.8], 0, 0, 2.6], ['elite', 2, [0.5, 35], 0.5], ['grunt', 0, [-7, 30], 1], ['grunt', 6, [0, 35], 1.5]]] },
         { time: 95, zone: [3.4, 8], exit: [0, 37],
             build(b) {
                 b.floor(-12, -2, 12, 40, 'asphalt'); const c = [BLUE, RED, GREEN, OCHRE, GREY, RED];
@@ -49,12 +53,12 @@ const HARBOUR = {
                 [['claw', [0, 6], [0, 38]], ['elite', 2, [1, 38], 1], ['grunt', [5, 21.8], 0, 0.8, 2.6], ['crate', [4, 19], [-4, 19], 1.6]],
                 [['riot', [0, 12], [0, 38]], ['grunt', 4, [0, 38], 0.6], ['grunt', 5, [0.6, 38], 1.2], ['grunt', [-5, 27.4], 0, 1, 2.6]],
                 [['claw', [0, 6], [-1, 38]], ['claw', [0, 6], [1, 38], 1.6], ['elite', 1, [0, 38], 0.4], ['elite', 2, [0, 38], 1.4]]] },
-        { time: 105, up: ['r', 10.4], zone: [6, 9], exit: [0, 42],
+        { time: 105, up: [[10.3, 28.9]], zone: [6, 9], exit: [0, 42],
             build(b) {
                 b.tone = [0.80, 0.70, 0.70]; b.floor(-11, 0, 11, 34, 'concrete'); b.floor(-11, 0, 11, 34, 'rust', { y: 7.4, tint: DARK });
                 b.wall(-11, 0, -11, 34, 7.4, 'brick'); b.wall(11, 0, 11, 34, 7.4, 'brick'); for (const s of [-1, 1]) { b.wall(s * 2.4, 0, s * 11, 0, 7.4, 'brick'); b.wall(s * 2.4, 34, s * 11, 34, 7.4, 'brick'); windows(b, s * 10.95, 4, 32, 4.4); } b.box(0, 0, 4.8, 4, 0.4, 'shutter', { y: 3.4, fit: true }); b.box(0, 34, 4.8, 4, 0.4, 'shutter', { y: 3.4, fit: true });
                 for (const f of [8, 17, 26]) { b.box(0, f, 22, 0.3, 0.3, 'plain', { y: 7, tint: DARK, solid: false }); for (const r of [-5, 5]) b.box(r, f, 1, 0.15, 1, 'plain', { y: 6.5, tint: [1.9, 1.7, 1.1], solid: false }); }
-                b.box(0, 29, 21.6, 0.2, 2.6, 'rust', { y: 3.5 }); b.box(0, 27.75, 21.6, 0.1, 0.08, 'plain', { y: 4.5, tint: OCHRE, solid: false }); for (let r = -10; r <= 10; r += 2.5) b.box(r, 27.75, 0.08, 1, 0.08, 'plain', { y: 3.6, tint: OCHRE, solid: false }); for (const r of [-7, 7]) b.box(r, 29, 0.4, 3.5, 0.4, 'rust');
+                b.box(0, 29, 21.6, 0.2, 2.6, 'rust', { y: 3.5 }); b.box(0, 27.75, 21.6, 0.1, 0.08, 'plain', { y: 4.5, tint: OCHRE, solid: false }); for (let r = -10; r <= 10; r += 2.5) b.box(r, 27.75, 0.08, 1, 0.08, 'plain', { y: 3.6, tint: OCHRE, solid: false }); for (const r of [-7, 7]) b.box(r, 29, 0.4, 3.5, 0.4, 'rust'); for (const r of [-9.8, 9.8]) b.box(r, 27.9, 2.2, 2.4, 0.15, 'shutter', { y: 3.7, fit: true });
                 crate(b, -4, 5, 1.3); crate(b, -2.8, 5, 1.1); crate(b, 1.2, 6.6, 1.2); crate(b, 2.4, 6.5, 1.2); crate(b, 5.4, 4.4, 1.4); crate(b, 5.4, 4.4, 1.2, 1.4, 0.2); crate(b, -6.2, 8.4, 1.3);
                 shelf(b, -8, 14); shelf(b, 8, 14); crate(b, -3.6, 15, 1.4); crate(b, 3, 15.6, 1.3); crate(b, 0, 20, 1.4); crate(b, 1.4, 20.1, 1.2); crate(b, 0.6, 20, 1, 1.4, 0.3); crate(b, -6, 22, 1.4); crate(b, 6.4, 21.6, 1.4); truck(b, 6.8, 26, -1.9, BLUE);
             },
@@ -77,7 +81,7 @@ const HARBOUR = {
 const CASTLE = {
     name: 'The castle', look: { sky: 1, fog: [0.03, 0.05, 0.14], haze: [18, 70], amb: [0.78, 0.84, 1.08] }, tone: [0.66, 0.74, 1.0],
     sections: [
-        { time: 100, up: ['r', 8], zone: [6, 9], exit: [0, 40],
+        { time: 100, up: [[10, 30.8]], zone: [6, 9], exit: [0, 40],
             build(b) {
                 b.floor(-14, -8, 14, 45, 'stone', { m: 3.4, tint: [0.8, 0.85, 0.8] }); for (const s of [-1, 1]) { b.wall(s * 13, -8, s * 13, 34, 7, 'stone', { t: 1 }); b.wall(s * 2, 34, s * 13, 34, 9, 'stone', { t: 1 }); b.box(s * 11, 32.4, 5, 13, 5, 'stone', { m: 2.6 }); b.box(s * 11, 32.4, 6, 1, 6, 'stone', { y: 13, solid: false }); for (let f = -6; f < 32; f += 2.4) b.box(s * 12.6, f, 0.8, 0.8, 1.2, 'stone', { y: 7, solid: false }); for (const f of [5, 14, 23]) { b.box(s * 12.3, f, 0.2, 0.9, 0.2, 'plain', { y: 2.4, tint: DARK, solid: false }); b.box(s * 12.2, f, 0.35, 0.5, 0.35, 'plain', { y: 3.2, tint: [2.2, 1.2, 0.4], solid: false }); } b.box(s * 11, 29.8, 1.2, 2, 0.2, 'window', { y: 7.5, fit: true, solid: false, tint: [1.6, 1.3, 1] }); }
                 b.box(0, 34, 4.4, 5, 1, 'stone', { y: 4 }); b.wall(-13, -8, 13, -8, 7, 'stone'); b.box(0, 30.6, 17, 0.3, 2.2, 'planks', { y: 4.6 }); for (let r = -7.5; r <= 7.5; r += 2.5) b.box(r, 29.6, 1.1, 0.8, 0.25, 'stone', { y: 4.9 });
@@ -88,10 +92,10 @@ const CASTLE = {
             waves: [[['grunt', 0, [0, 38]], ['elite', 1, [0, 38], 0.6], ['grunt', [-4.6, 30.8], 0, 0.4, 4.9], ['grunt', [4.6, 30.8], 0, 1.2, 4.9]],
                 [['claw', [0, 7], [-1, 38]], ['claw', [0, 7], [1, 38], 1], ['elite', 2, [0, 38], 0.8], ['crate', [-11, 20], [11, 20], 1.8], ['grunt', [0, 30.8], 0, 1, 4.9]],
                 [['bomber', [-2.4, 30.8], 0, 0, 4.9], ['riot', [1.8, 14], [1, 38]], ['elite', 5, [0, 38], 0.8], ['elite', 6, [0, 38], 1.4], ['grunt', 4, [0, 38], 2]]] },
-        { time: 105, up: ['f', 37], zone: [5.4, 9], exit: [0, 43],
+        { time: 105, up: [[8.8, 36.8], [6.3, 35]], zone: [5.4, 9], exit: [0, 43],
             build(b) {
-                b.tone = [0.95, 0.84, 0.86]; b.floor(-10, 0, 10, 38, 'checker', { m: 4 }); b.floor(-1.6, 0, 1.6, 38, 'carpet', { y: 0.02, m: 3.2 }); b.floor(-10, 0, 10, 38, 'planks', { y: 9, tint: DARK });
-                for (const s of [-1, 1]) { b.wall(s * 10, 0, s * 10, 38, 9, 'stone'); b.wall(s * 1.8, 0, s * 10, 0, 9, 'stone'); b.wall(s * 1.8, 38, s * 10, 38, 9, 'stone'); b.box(s * 7.75, 20, 4.4, 0.35, 35, 'planks', { y: 4.2 }); b.box(s * 5.6, 20, 0.14, 0.9, 35, 'planks', { y: 4.55, tint: [0.8, 0.5, 0.4], m: 1.1, solid: false }); for (const f of [5, 12, 19, 26, 33]) pillar(b, s * 7.2, f, 9, 'stone', 0.9); windows(b, s * 9.95, 4, 36, 5.2, 'glass', 2, 3, 8); b.box(s * 5.6, 37.7, 2.4, 5, 0.3, 'glass', { y: 3, fit: true, solid: false, tint: [1.5, 1.5, 1.6] }); }
+                b.tone = [0.95, 0.84, 0.86]; b.floor(-10, 0, 10, 38, 'checker', { m: 4 }); b.floor(-1.6, 0, 1.6, 38, 'carpet', { y: 0.02, m: 3.2 }); b.floor(-10, 0, 10, 38, 'planks', { y: 9, tint: DARK }); passage(b, 38, 43, 'stone', 'planks');
+                for (const s of [-1, 1]) { b.wall(s * 10, 0, s * 10, 38, 9, 'stone'); b.wall(s * 1.8, 0, s * 10, 0, 9, 'stone'); b.wall(s * 1.8, 38, s * 10, 38, 9, 'stone'); b.box(s * 7.75, 20, 4.4, 0.35, 35, 'planks', { y: 4.2 }); b.box(s * 5.6, 20, 0.14, 0.9, 35, 'planks', { y: 4.55, tint: [0.8, 0.5, 0.4], m: 1.1, solid: false }); for (const f of [5, 12, 19, 26, 33]) pillar(b, s * 7.2, f, 9, 'stone', 0.9); b.box(s * 8.7, 35.8, 2.4, 2.6, 0.2, 'planks', { y: 4.55, tint: [0.7, 0.45, 0.38] }); windows(b, s * 9.95, 4, 36, 5.2, 'glass', 2, 3, 8); b.box(s * 5.6, 37.7, 2.4, 5, 0.3, 'glass', { y: 3, fit: true, solid: false, tint: [1.5, 1.5, 1.6] }); }
                 b.box(0, 0, 4, 5, 0.4, 'stone', { y: 4 }); b.box(0, 38, 4, 5, 0.4, 'stone', { y: 4 }); for (const f of [10, 22, 32]) { b.box(0, f, 0.08, 2, 0.08, 'plain', { y: 7, tint: DARK, solid: false }); b.box(0, f, 2.4, 0.14, 2.4, 'plain', { y: 6.9, tint: OCHRE, solid: false }); for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.box(x, f + z, 0.16, 0.35, 0.16, 'plain', { y: 7, tint: [2.4, 1.9, 1], solid: false }); }
                 table(b, -3, 4.6); table(b, 2.8, 6.2); table(b, 0, 8.6, 2.6); table(b, -3.4, 15); table(b, 3.2, 17); table(b, 0, 21.4, 2.8); table(b, -3.6, 26); table(b, 3.6, 28);
             },
@@ -102,7 +106,7 @@ const CASTLE = {
                 [['heavy', [0, 19], [0, 41]], ['elite', 5, [-9, 36], 0.8], ['elite', 6, [9, 36], 1.2], ['grunt', [6, 28], 0, 1.6, 4.55]]] },
         { time: 95, zone: [5, 8], exit: [0, 36],
             build(b) {
-                b.tone = [0.95, 0.78, 0.66]; b.floor(-8, 0, 8, 31, 'planks'); b.floor(-8, 0, 8, 31, 'planks', { y: 5, tint: DARK }); for (const s of [-1, 1]) { b.wall(s * 8, 0, s * 8, 31, 5, 'stone'); b.wall(s * 1.8, 0, s * 8, 0, 5, 'stone'); b.wall(s * 1.8, 31, s * 8, 31, 5, 'stone'); for (const f of [4, 12, 20, 27]) b.box(s * 7.4, f, 0.7, 3.4, 4.6, 'planks', { tint: [0.65, 0.45, 0.38], m: 1.1 }); }
+                b.tone = [0.95, 0.78, 0.66]; b.floor(-8, 0, 8, 31, 'planks'); b.floor(-8, 0, 8, 31, 'planks', { y: 5, tint: DARK }); passage(b, 31, 36, 'stone', 'planks', 2, 3.6); for (const s of [-1, 1]) { b.wall(s * 8, 0, s * 8, 31, 5, 'stone'); b.wall(s * 1.8, 0, s * 8, 0, 5, 'stone'); b.wall(s * 1.8, 31, s * 8, 31, 5, 'stone'); for (const f of [4, 12, 20, 27]) b.box(s * 7.4, f, 0.7, 3.4, 4.6, 'planks', { tint: [0.65, 0.45, 0.38], m: 1.1 }); }
                 b.box(0, 0, 4, 1.6, 0.4, 'stone', { y: 3.4 }); b.box(0, 31, 4, 1.6, 0.4, 'stone', { y: 3.4 }); for (const f of [8, 18, 27]) { b.box(0, f, 0.5, 0.6, 0.5, 'plain', { y: 4.2, tint: [2.2, 1.6, 0.8], solid: false }); }
                 shelf(b, -3.4, 12); shelf(b, 3.4, 14); shelf(b, 0, 20, false); shelf(b, -3.7, 24, false); shelf(b, 3.7, 25, false); table(b, -2.2, 4.4); table(b, 2.4, 5.6); crate(b, 0.2, 7.4, 1.1); pillar(b, -4.6, 7, 5, 'stone', 0.8);
                 table(b, 0, 15.4, 2); table(b, -5, 17); table(b, 5.4, 19);
@@ -118,7 +122,7 @@ const CASTLE = {
                 b.box(0, 29, 9, 0.5, 4, 'stone'); b.box(0, 30, 2, 3.2, 0.8, 'carpet', { y: 0.5, fit: true }); for (const s of [-1, 1]) { b.box(s * 3.4, 30, 0.2, 2, 0.2, 'plain', { y: 0.5, tint: OCHRE, solid: false }); b.box(s * 3.4, 30, 0.3, 0.4, 0.3, 'plain', { y: 2.5, tint: [2.4, 1.7, 0.7], solid: false }); }
                 table(b, -4.4, 5); table(b, 0, 7, 2.8); table(b, 4.4, 5.4); pillar(b, -2.4, 9.6, 3, 'stone', 0.8); pillar(b, 2.6, 9.4, 3, 'stone', 0.8); table(b, -4, 17); table(b, 4, 18); table(b, 0, 23, 3);
             },
-            spots: [[-4, 18], [4, 19], [0, 24], [-7, 22], [7, 23], [0, 16]], barrels: [], waves: [[['silver', 2, [0, 28]]]] }],
+            spots: [[-4, 18], [4, 19], [0, 24], [-7, 22], [7, 23], [0, 16]], barrels: [], waves: [[['silver', 2, [0, 26.3]]]] }],
 };
 
 const SUMMIT = {
@@ -126,7 +130,7 @@ const SUMMIT = {
     sections: [
         { time: 105, zone: [6, 9], exit: [0, 42],
             build(b) {
-                b.floor(-40, -20, 40, 60, 'snow', { m: 5, cut: 5 }); b.floor(-3, -8, 3, 46, 'asphalt', { y: 0.02, tint: [1.6, 1.6, 1.7] }); for (const s of [-1, 1]) { for (let f = -6; f < 36; f += 8) { b.box(s * (14 + f % 3), f, 6, 3 + (f * 7 % 5), 9, 'snow', { yaw: f, m: 4 }); } b.wall(s * 3, 36, s * 22, 36, 6, 'concrete', { t: 1 }); b.box(s * 9, 24, 3, 0.3, 3, 'planks', { y: 4.4 }); b.box(s * 9, 24, 3.6, 0.3, 3.6, 'rust', { y: 7.2, solid: false }); for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.box(s * 9 + x * 1.3, 24 + z * 1.3, 0.25, 7.2, 0.25, 'rust', { solid: false }); b.box(s * 9, 22.6, 3, 0.9, 0.12, 'hangar', { y: 4.7 }); }
+                b.floor(-40, -20, 40, 60, 'snow', { m: 5, cut: 5 }); b.floor(-3, -8, 3, 46, 'asphalt', { y: 0.02, tint: [1.6, 1.6, 1.7] }); for (const s of [-1, 1]) { for (let f = -6; f < 36; f += 8) { b.box(s * (14 + f % 3), f, 6, 3 + (f * 7 % 5), 9, 'snow', { yaw: f, m: 4 }); } b.wall(s * 3, 36, s * 22, 36, 6, 'concrete', { t: 1 }); b.box(s * 9, 24, 3, 0.3, 3, 'planks', { y: 4.4 }); b.box(s * 9, 24, 2.3, 4.4, 2.3, 'planks'); b.box(s * 9, 24, 3.6, 0.3, 3.6, 'rust', { y: 7.2, solid: false }); for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.box(s * 9 + x * 1.3, 24 + z * 1.3, 0.25, 7.2, 0.25, 'rust', { solid: false }); b.box(s * 9, 22.6, 3, 0.9, 0.12, 'hangar', { y: 4.7 }); }
                 b.box(0, 36, 6, 1.4, 1, 'hazard', { y: 4.6, m: 1.4 }); b.box(-20, 46, 14, 9, 12, 'hangar', { m: 3, solid: false }); b.box(20, 48, 14, 12, 12, 'concrete', { m: 3, solid: false }); b.box(20, 48, 0.4, 14, 0.4, 'plain', { y: 12, tint: RED, solid: false });
                 block(b, -3, 5); block(b, 1.6, 6.4); sacks(b, 5, 5); sacks(b, -5.6, 8); crate(b, 4.2, 9, 1.2); block(b, -2.2, 14); block(b, 3, 16); sacks(b, -5.6, 18); sacks(b, 6, 20); truck(b, -1.4, 24, 1.2, GREEN); sacks(b, 3.4, 27); block(b, -5, 28);
             },
@@ -135,9 +139,9 @@ const SUMMIT = {
                 [['riot', [0, 14], [0, 40]], ['elite', 2, [-2, 40], 0.4], ['elite', 3, [2, 40], 0.8], ['crate', [-12, 21], [12, 21], 1.6], ['grunt', 4, [0, 40], 1.6]],
                 [['bomber', [9, 24], 0, 0, 4.7], ['bomber', [-9, 24], 0, 1.4, 4.7], ['claw', [0, 7], [0, 40], 0.6], ['elite', 0, [0, 40], 1], ['elite', 1, [0, 40], 1.4]],
                 [['heavy', [0, 18], [0, 40]], ['riot', [-3, 14], [-1, 40], 1], ['elite', 5, [0, 40], 1.5]]] },
-        { time: 120, up: ['f', 36], zone: [7, 9], exit: [0, 43],
+        { time: 120, up: [[13.1, 36], [11.3, 34.2]], zone: [7, 9], exit: [0, 43],
             build(b) {
-                b.tone = [0.86, 0.88, 0.96]; b.floor(-14, 0, 14, 37, 'concrete'); b.floor(-14, 0, 14, 37, 'hangar', { y: 9.5, tint: DARK, m: 4 }); for (const s of [-1, 1]) { b.wall(s * 14, 0, s * 14, 37, 9.5, 'hangar', { m: 3 }); b.wall(s * 2.6, 0, s * 14, 0, 9.5, 'hangar', { m: 3 }); b.wall(s * 2.6, 37, s * 14, 37, 9.5, 'hangar', { m: 3 }); b.box(s * 12, 20, 3.6, 0.2, 33, 'rust', { y: 3.9 }); b.box(s * 10.3, 20, 0.1, 0.1, 33, 'plain', { y: 4.95, tint: OCHRE, solid: false }); for (let f = 5; f < 36; f += 3) b.box(s * 10.3, f, 0.08, 1, 0.08, 'plain', { y: 4, tint: OCHRE, solid: false }); }
+                b.tone = [0.86, 0.88, 0.96]; b.floor(-14, 0, 14, 37, 'concrete'); b.floor(-14, 0, 14, 37, 'hangar', { y: 9.5, tint: DARK, m: 4 }); b.floor(-40, 37, 40, 42, 'snow', { m: 5, cut: 5 }); for (const s of [-1, 1]) { b.wall(s * 14, 0, s * 14, 37, 9.5, 'hangar', { m: 3 }); b.wall(s * 2.6, 0, s * 14, 0, 9.5, 'hangar', { m: 3 }); b.wall(s * 2.6, 37, s * 14, 37, 9.5, 'hangar', { m: 3 }); b.box(s * 12, 20, 3.6, 0.2, 33, 'rust', { y: 3.9 }); b.box(s * 13, 35, 2, 2.4, 0.2, 'shutter', { y: 4.1, fit: true }); b.box(s * 10.3, 20, 0.1, 0.1, 33, 'plain', { y: 4.95, tint: OCHRE, solid: false }); for (let f = 5; f < 36; f += 3) b.box(s * 10.3, f, 0.08, 1, 0.08, 'plain', { y: 4, tint: OCHRE, solid: false }); }
                 b.box(0, 0, 5.6, 5.5, 0.4, 'hazard', { y: 4 }); b.box(0, 37, 5.6, 5.5, 0.4, 'hazard', { y: 4 }); for (const f of [8, 18, 28]) for (const r of [-6, 6]) b.box(r, f, 2.4, 0.15, 0.5, 'plain', { y: 9, tint: [2, 2, 2.2], solid: false });
                 b.box(0, 24, 1.7, 1.6, 10, 'hangar', { y: 1.1, m: 1.8, tint: [0.75, 0.85, 1] }); b.box(0, 18.2, 1.1, 1, 2, 'hangar', { y: 1.3, tint: [0.75, 0.85, 1] }); b.box(0, 21.4, 0.9, 0.6, 2, 'plain', { y: 2.7, tint: [0.15, 0.25, 0.4], solid: false }); b.box(0, 25, 11, 0.2, 2.6, 'hangar', { y: 1.7, tint: [0.7, 0.8, 0.95] }); b.box(0, 28.6, 0.2, 2.2, 1.6, 'plain', { y: 2.6, tint: RED }); for (const [x, z] of [[-1.6, 25], [1.6, 25], [0, 18.6]]) b.box(x, z, 0.3, 1.1, 0.5, 'plain', { tint: DARK });
                 crate(b, -4.4, 4.6, 1.3); crate(b, -3.1, 4.6, 1.2); block(b, 0.6, 6); crate(b, 4.4, 4, 1.3); crate(b, 5.6, 4, 1.2); crate(b, 5, 4, 1.1, 1.3, 0.3); block(b, -6, 8.4); lift(b, 5.8, 8.4, 0.4);
@@ -154,6 +158,6 @@ const SUMMIT = {
                 block(b, -5, 4.6, 2.4); block(b, 0, 6.6, 2.8); block(b, 5, 4.6, 2.4); sacks(b, -7, 9, 2.4, 0.4); sacks(b, 7, 9, 2.4, -0.4); crate(b, -2.6, 9.6, 1.3); crate(b, 2.8, 9.6, 1.3); crate(b, 2.8, 9.6, 1.1, 1.3, 0.3);
                 truck(b, -10, 24, 0.5, GREEN); can(b, 11, 22, true, BLUE); block(b, -3, 17); block(b, 3.6, 18); crate(b, 0, 22, 1.4);
             },
-            spots: [[-3, 17.8], [3.6, 18.8], [0, 23.2]], barrels: [[-6, 18], [7, 17], [1.4, 26]], waves: [[['heli', [0, 24], [30, 60]]]] }],
+            spots: [[-3, 17.8], [3.6, 18.8], [0, 23.2]], barrels: [[-6, 18], [7, 17], [1.4, 26]], waves: [[['heli', [0, 24], [95, 10]]]] }],
 };
 export const STAGES = [HARBOUR, CASTLE, SUMMIT];

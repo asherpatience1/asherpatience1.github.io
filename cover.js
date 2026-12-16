@@ -5,6 +5,7 @@ import { world, Stage, STAND, cast, push, spot, hand } from './coverworld.js';
 import { STAGES } from './coverlevels.js';
 import { Body } from './coverfall.js';
 import { play, hover, fetchSounds } from './coversounds.js';
+import { music, compose } from './covermusic.js';
 import { play as chime } from './sounds.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches;
@@ -65,24 +66,26 @@ function fresh(stage, section) {
 function build() {
     const def = STAGES[S.stage], b = new Stage(); S.places = []; let x = 0, z = 0, yaw = 0;
     for (const sec of def.sections) { b.from(x, z, yaw); b.tone = def.tone; sec.build(b); S.places.push({ x, z, yaw, sec, solid: b.solid.slice(b.first) }); if (sec.exit) { [x, z] = b.at(...sec.exit); yaw += sec.exit[2] || 0; } }
-    world.set(b, def.look); shown = S; enter(S.n); const p = out(0, 2.4); me.x = p[0]; me.z = p[1]; me.yaw = S.here.yaw; me.pitch = 0; me.eye = EYE;
+    S.floors = b.floors.filter(q => q.y > -0.5); S.barrels = S.places.flatMap(p => (p.sec.barrels || []).map(([r, f]) => { const [x, z] = out(r, f, p); return { x, z, hp: 1.5 }; }));
+    world.set(b, def.look); shown = S; enter(S.n); waiting(S.n); const p = out(0, 2.4); me.x = p[0]; me.z = p[1]; me.yaw = S.here.yaw; me.pitch = 0; me.eye = EYE;
 }
-const out = (r, f) => { const p = S.here, a = cos(p.yaw), b = sin(p.yaw); return [p.x + r * a - f * b, p.z - r * b - f * a]; };                 // a section's own metres to the world's, and back
+const out = (r, f, p = S.here) => { const a = cos(p.yaw), b = sin(p.yaw); return [p.x + r * a - f * b, p.z - r * b - f * a]; };                 // a section's own metres to the world's, and back
 const back = (x, z) => { const p = S.here, a = cos(p.yaw), b = sin(p.yaw), dx = x - p.x, dz = z - p.z; return [dx * a - dz * b, -dx * b - dz * a]; };
 function enter(n) {
     S.n = n; S.here = S.places[n]; S.sec = S.here.sec; S.solid = [...(S.places[n - 1]?.solid || []), ...S.here.solid, ...(S.places[n + 1]?.solid || [])]; S.wave = -1; S.queue = []; S.taken = new Map(); S.grid = null;
-    S.barrels = (S.sec.barrels || []).map(([r, f]) => { const [x, z] = out(r, f); return { x, z, hp: 1.5 }; }); S.marks = [];
 }
+// a boss is there, waiting, before you can see the place
+function waiting(n) { const p = S.places[n], e = p?.sec.boss && p.sec.waves[0][0]; if (!e || e[0] === 'heli') return; const m = add(e[0], 0, 0, 0, { still: true }); [m.x, m.z] = out(...e[2], p); m.yaw = p.yaw; }
 
 // ---- finding a way: a grid of half metres round the section, and a search across it
 const GW = 62, GH = 118, G0 = -15.5, F0 = -7;
 function grid() {
-    const g = new Uint8Array(GW * GH), solid = S.solid.filter(b => b.y0 < 1.6 && b.y1 > 0.3);
+    const g = new Uint8Array(GW * GH), solid = S.solid.filter(b => b.y0 < 1.9 && b.y1 > 0.3);
     for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
-        const [x, z] = out(G0 + i / 2, F0 + j / 2);
+        const [x, z] = out(G0 + i / 2, F0 + j / 2); if (!S.floors.some(q => x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1)) { g[j * GW + i] = 1; continue; }
         for (const b of solid) { const px = x - b.x, pz = z - b.z; if (px * px + pz * pz > (b.r + 0.5) ** 2) continue; const u = abs(px * b.c - pz * b.s) - b.w, v = abs(px * b.s + pz * b.c) - b.d; if (hypot(max(u, 0), max(v, 0)) < 0.4) { g[j * GW + i] = 1; break; } }
     }
-    for (const b of S.barrels) { const [r, f] = back(b.x, b.z), i = round((r - G0) * 2), j = round((f - F0) * 2); for (const [a, c] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) g[(j + c) * GW + i + a] = 1; }
+    for (const b of S.barrels) { const [r, f] = back(b.x, b.z), i = round((r - G0) * 2), j = round((f - F0) * 2); if (i < 1 || i > GW - 2 || j < 1 || j > GH - 2) continue; for (const [a, c] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) g[(j + c) * GW + i + a] = 1; }
     return g;
 }
 const cellOf = (r, f) => clamp(round((f - F0) * 2), 0, GH - 1) * GW + clamp(round((r - G0) * 2), 0, GW - 1), placeOf = c => [G0 + c % GW / 2, F0 + (c / GW | 0) / 2];
@@ -103,6 +106,15 @@ function route(from, to) {                                // both in the section
     const way = []; for (let i = 0; i < cells.length - 1;) { let j = min(cells.length - 1, i + 40); while (j > i + 1 && !clear(cells[i], cells[j])) j--; way.push(out(...placeOf(cells[j]))); i = j; }
     return way;
 }
+const inView = (x, z) => [1.7, 1, 0.4].some(y => [0, -0.35, 0.35].some(s => { const a = atan2(x - me.x, z - me.z); return reach([me.x, EYE, me.z], [x + cos(a) * s, y, z - sin(a) * s]); }));
+// the nearest square (of every fourth, to be quick) to a place that you cannot see and that leads to `to`; `apart`: how far from there at least
+function unseen(from, to, apart = 0) {
+    S.grid ||= grid(); const g = S.grid, start = open(cellOf(...to)), [r0, f0] = placeOf(start), met = new Uint8Array(GW * GH), list = [start]; met[start] = 1;
+    for (const c of list) { const i = c % GW, j = c / GW | 0; for (const [p, q] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = c + q * GW + p; if (i + p < 0 || i + p >= GW || j + q < 0 || j + q >= GH || met[n] || g[n]) continue; met[n] = 1; list.push(n); } }
+    const far = list.filter(c => c % 2 && (c / GW | 0) % 2).map(c => { const [r, f] = placeOf(c); return [hypot(r - from[0], f - from[1]), r, f]; }).filter(([, r, f]) => f > S.sec.zone[1] + 3 && hypot(r - r0, f - f0) >= apart).sort((a, b) => a[0] - b[0]);
+    for (const [, r, f] of far) if (!inView(...out(r, f))) return [r, f]; return null;
+}
+const under = (x, y, z) => { const h = cast(S.solid, [x, y + 0.3, z], [0, -1, 0], 0.5); return !!h; };        // something to stand on up there
 const reach = (o, p) => { const d = [p[0] - o[0], p[1] - o[1], p[2] - o[2]], l = hypot(...d) || 1; return !cast(S.solid, o, d.map(v => v / l), l - 0.05); };
 const head = () => [me.x, me.eye, me.z], chest = () => [me.x, me.eye - 0.22, me.z];
 
@@ -152,7 +164,7 @@ function shootRay(o, d, hurt, give) {
     else if (hit.barrel) { hit.barrel.hp -= hurt; spark(p, 3, [2, 1, 0.4]); if (hit.barrel.hp <= 0) hit.barrel.fuse ??= 0.02; }
     else if (hit.bomb) hit.bomb.shot = true;
     else if (hit.heli) { harmHeli(hurt); spark(p, 3, [1.8, 1.6, 1], 4); }
-    else { spark(p, 3, [0.9, 0.85, 0.7], 2.5, 0.04, 0.35); if (random() < 0.4) sound('ricochet', p); if (hit.wall && S.marks.length < 60) S.marks.push([0, 1, 2].map(i => p[i] + hit.wall.n[i] * 0.02)); return false; }
+    else { spark(p, 3, [0.9, 0.85, 0.7], 2.5, 0.04, 0.35); if (random() < 0.4) sound('ricochet', p); if (hit.wall) { if (S.marks.length > 59) S.marks.shift(); S.marks.push([0, 1, 2].map(i => p[i] + hit.wall.n[i] * 0.02)); } return false; }
     return true;
 }
 // every press counts, however short: it is kept until the gun can answer it, and a quick finger beats holding the button down
@@ -168,7 +180,7 @@ function shoot() {
     if (!S.ammo[S.gun] && S.gun === 'pistol') reload();
 }
 function wound(m, hurt, part, d, p) {
-    if (m.dead) return; const K = KIND[m.kind], boss = !!K.name, front = -(d[0] * sin(m.yaw) + d[2] * cos(m.yaw)) / (hypot(d[0], d[2]) || 1);
+    if (m.dead || m.still) return; const K = KIND[m.kind], boss = !!K.name, front = -(d[0] * sin(m.yaw) + d[2] * cos(m.yaw)) / (hypot(d[0], d[2]) || 1);
     if (m.kind === 'riot' && m.shield && part !== 'head' && part !== 'blast' && front > 0.2) { if (p) spark(p, 4, [1.6, 1.6, 1.2], 4); sound('clank', p); m.push = 0.12; return; }
     if (part === 'head') hurt *= boss || m.kind === 'heavy' ? 1.8 : 3;
     m.hp -= hurt; m.white = 0.09; S.mark = 0.14; const skull = part === 'head'; sound(skull ? 'head' : 'hit'); if (p) if (skull) { spark(p, 18, [0.35, 0.95, 2.6], 5, 0.05, 0.55); S.sparks.push({ x: p[0], y: p[1], z: p[2], a: 0, b: 0, c: 0, s: 1.1, life: 0.12, c0: [0.8, 1.6, 2.6], puff: 1 }); } else spark(p, 4, [1.2, 0.25, 0.2], 2.5, 0.045, 0.4);
@@ -189,11 +201,12 @@ function arrive([kind, place, from, , y = 0]) {
     if (kind === 'heli') { const [x, z] = out(...from); S.heli = { x, z, y: 14, yaw: 0, hp: 95, full: 95, t: 0, next: 3, act: '', turn: 0 }; return; }
     const goal = typeof place === 'number' ? S.sec.spots[place] : place;
     if (y) {                                              // up on something: walk along it, or climb up from behind
-        const up = S.sec.up, start = !up ? goal : up[0] === 'r' ? [(sign(goal[0]) || 1) * up[1], goal[1]] : [goal[0], min(up[1], goal[1] + 11)];
-        const m = add(kind, start[0], start[1], up ? y : y - 1.25, { high: y, rise: !up }); m.path = up ? [out(...goal)] : []; return;
+        const s = sign(goal[0]) || 1, way = (S.sec.up || []).map(([r, f]) => [r * s, f]), [start] = way.splice(0, 1), m = add(kind, ...(start || goal), start ? y : y - 1.7, { high: y, rise: !start, pose: { ...(start ? STAND : DUCK) } });
+        m.path = start ? [...way, goal].map(q => out(...q)) : []; return;
     }
-    const m = add(kind, from[0], from[1]); if (typeof place === 'number' && !S.taken.has(place)) { m.spot = place; S.taken.set(place, m); }
-    S.grid ||= grid(); [m.x, m.z] = out(...placeOf(open(cellOf(...from)))); m.path = route(from, goal) || [out(...goal)]; if (KIND[kind].name) { S.boss = m; tell(KIND[kind].name, 2400); }
+    const K = KIND[kind], here = K.name && S.foes.find(m => m.still), m = here || add(kind, from[0], from[1]); if (typeof place === 'number' && !S.taken.has(place)) { m.spot = place; S.taken.set(place, m); }
+    S.grid ||= grid(); if (here) { m.still = false; from = back(m.x, m.z); } else { from = unseen(from, goal) || placeOf(open(cellOf(...from))); [m.x, m.z] = out(...from); }
+    if (kind === 'crate') m.end = unseen(goal, from, 9) || goal; m.path = route(from, m.end || goal) || [out(...goal)]; if (K.name) { S.boss = m; tell(KIND[kind].name, 2400); }
 }
 const release = m => { if (m.spot !== undefined && S.taken.get(m.spot) === m) S.taken.delete(m.spot); m.spot = undefined; };
 function move(m, dt, speed) {                             // along the path; true when there
@@ -209,7 +222,7 @@ function away(m) {                                        // somewhere else to h
     const i = pick(free), way = route(back(m.x, m.z), S.sec.spots[i]); if (!way) return false; release(m); m.last = m.spot = i; S.taken.set(i, m); m.path = way; m.state = 'go'; return true;
 }
 function peek(m) {                                        // which way to lean out to see you, if any
-    const [r, f] = back(m.x, m.z); for (const s of [0, 0.7, -0.7, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4]) { const [x, z] = out(r + s, f); if (s && (m.high || S.grid?.[cellOf(r + s, f)])) continue; if (reach([x, m.y + m.size * 0.8, z], [me.x, EYE - 0.1, me.z])) return [x, z]; } return null;
+    const [r, f] = back(m.x, m.z); for (const s of [0, 0.7, -0.7, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4]) { const [x, z] = out(r + s, f); if (s && (m.high ? !under(x, m.y, z) : S.grid?.[cellOf(r + s, f)])) continue; if (reach([x, m.y + m.size * 0.8, z], [me.x, EYE - 0.1, me.z])) return [x, z]; } return null;
 }
 function shot(m, miss, speed, size = 1) {                 // one of theirs, from the gun in their hand: it has to fly to you
     miss *= 1.7 - S.stage * 0.3; const o = hand(m), [tx, ty, tz] = chest(); o[0] += sin(m.yaw) * 0.45; o[2] += cos(m.yaw) * 0.45; const l = hypot(tx - o[0], ty - o[1], tz - o[2]), a = atan2(tx - o[0], tz - o[2]) + any(-miss, miss), b = Math.asin((ty - o[1]) / l) + any(-miss, miss) * 0.5;
@@ -222,10 +235,10 @@ const busy = () => S.foes.filter(m => !m.dead && (m.state === 'aim' || m.state =
 
 function think(m, dt) {
     const K = KIND[m.kind], far = hypot(me.x - m.x, me.z - m.z), over = S.mode !== 'fight'; m.t += dt; m.white = max(0, m.white - dt); m.flash = max(0, (m.flash || 0) - dt); m.push = max(0, (m.push || 0) - dt);
-    if (m.dead) { m.dead += dt; m.body.step(dt, p => sound('fall', p)); return; }
+    if (m.still) return; if (m.dead) { m.dead += dt; m.body.step(dt, p => sound('fall', p)); return; }
+    if (!m.high && m.y > 0) return leap(m, dt);
     if (m.state === 'stun') { m.stun -= dt; m.want = HIT; if (m.stun <= 0) { m.state = m.path?.length || ['claw', 'riot', 'heavy', 'crate'].includes(m.kind) ? 'go' : 'hide'; m.t = 0; m.rest = any(0.3, 0.9); } return; }
-    if (!m.high && m.y > 0) m.y = max(0, m.y - dt * 7);      // up there with no view of you: jumps down
-    if (m.kind === 'crate') { if (move(m, dt, K.run)) m.gone = true; return; }
+    if (m.kind === 'crate') { if (move(m, dt, K.run)) { const at = back(m.x, m.z), to = inView(m.x, m.z) && (m.tries = (m.tries || 0) + 1) < 4 && unseen(at, at); if (to) m.path = route(at, to); else m.gone = true; } return; }
     if (m.kind === 'claw') return claw(m, dt, K, far, over);
     if (m.kind === 'riot' || m.kind === 'heavy') return tank(m, dt, K, far, over);
     if (K.name) return boss(m, dt, K, far, over);
@@ -236,7 +249,7 @@ function think(m, dt) {
         m.want = DUCK; face(m, dt); if (m.home) toward(m, m.home, 7, dt);
         if (m.t > m.rest && !over && busy() < 2 + S.stage) {
             if ((m.turns = (m.turns || 0) + 1) > 2 && !m.high && random() < 0.5) { m.turns = 0; if (away(m)) return; }
-            m.lean = peek(m); if (!m.lean) { m.t = 0; m.rest = 0.6; if (m.high && (m.lost = (m.lost || 0) + 1) > 3) m.high = 0; if (!m.high) away(m); return; } m.state = 'aim'; m.t = 0; m.left = K.burst || 1;
+            m.lean = peek(m); if (!m.lean) { m.t = 0; m.rest = 0.6; if (m.high && (m.lost = (m.lost || 0) + 1) > 3) { m.high = 0; m.home = null; return; } if (!m.high) away(m); return; } m.state = 'aim'; m.t = 0; m.left = K.burst || 1;
         }
     } else if (m.state === 'aim') {
         m.want = m.kind === 'bomber' ? { ...AIM, aR: 2.6, bR: 0.6, aL: 1.2, lean: -0.12, in: 0.1 } : AIM; face(m, dt, 12); toward(m, m.lean, 8, dt);
@@ -246,6 +259,11 @@ function think(m, dt) {
         if (m.left > 0 && m.next <= 0 && !over) { m.left--; if (m.kind === 'bomber') { lob(m); m.next = 0.5; } else { shot(m, K.miss, K.speed + S.stage * 2); m.next = 0.16; } }
         if (m.left <= 0 && m.next <= -0.35) { m.state = 'hide'; m.t = 0; m.rest = any(1, 2.4) - S.stage * 0.2; }
     }
+}
+function leap(m, dt) {                                    // up there with no view of you: over the edge and down
+    if (!m.land) { const c = cellOf(...back(m.x, m.z)); let d = 1e9; S.grid ||= grid(); for (let n = 0; n < GW * GH; n++) { if (S.grid[n]) continue; const e = hypot(n % GW - c % GW, (n / GW | 0) - (c / GW | 0)); if (e >= d) continue; const [x, z] = out(...placeOf(n)); if (!cast(S.solid, [x, m.y + 0.3, z], [0, -1, 0], m.y + 0.2)) { d = e; m.land = [x, z]; } } m.land ||= [m.x, m.z]; m.sink = 0; }
+    const dx = m.land[0] - m.x, dz = m.land[1] - m.z, l = hypot(dx, dz), go = min(l, 4.5 * dt); if (l > 0.01) { m.x += dx / l * go; m.z += dz / l * go; m.yaw += wrap(atan2(dx, dz) - m.yaw) * ease(14, dt); }
+    m.want = DUCK; if (l < 0.1 || !under(m.x, m.y, m.z)) { m.sink += 14 * dt; m.y -= m.sink * dt; } if (m.y <= 0) { m.y = 0; m.land = null; if (!away(m)) { m.state = 'hide'; m.t = 0; } }
 }
 function claw(m, dt, K, far, over) {                      // runs at you, and has to be stopped
     if (m.state === 'hide') m.state = 'go';
@@ -270,7 +288,7 @@ function tank(m, dt, K, far, over) {                      // walks in the open: 
         if (m.left <= 0 && m.next < -0.5) { const [r, f] = back(m.x, m.z), to = heavy ? [clamp(r + any(-6, 6), -8, 8), clamp(f + any(-3, 1), 13, 24)] : [clamp(r + any(-3, 3), -6, 6), max(S.sec.zone[1] + 1.4, f - 2.5)]; m.path = route([r, f], to); m.state = 'go'; m.t = 0; }
     }
 }
-const COUNT = () => S.foes.filter(m => !m.dead && m.kind !== 'crate').length;
+const COUNT = () => S.foes.filter(m => !m.dead && !m.still && m.kind !== 'crate').length;
 function call(...list) { note('Reinforcements'); S.queue.push(...list); S.since = 0; }
 function stirred(m) {                                     // a boss calls for help at two thirds and at one third
     for (const q of [0.66, 0.33]) if (m.hp < m.full * q && !(m.called ||= {})[q]) { m.called[q] = 1; const c = m.kind === 'silver', kind = c ? 'claw' : 'grunt'; call([kind, c ? [-3, 12] : 0, [-6, 30], 0.2], [kind, c ? [3, 12] : 1, [6, 30], 0.8], ['crate', [-9, 14], [9, 14], 2.5]); }
@@ -314,7 +332,7 @@ function fly(dt) {
         h.down += dt; h.yaw += dt * 4; h.y -= dt * (2 + h.down * 3); if (random() < 0.6) smoke([h.x, h.y, h.z], 1, 0.7, [0.3, 0.28, 0.28]);
         if (h.y < 1) { const p = [h.x, 1, h.z], [r, f] = back(h.x, h.z); S.heli = null; blast(p, 5, 9); S.wreck = p; const m = add('general', clamp(r, -6, 6), clamp(f, 16, 26)); m.state = 'hide'; m.rest = 1.2; S.boss = m; tell(KIND.general.name, 2400); } return;
     }
-    const [tx, tz] = out(sin(h.t * 0.45) * 11, 23 + sin(h.t * 0.31) * 5), ty = 5.6 + sin(h.t * 0.8) * 1.1, e = ease(1.4, dt), dx = (tx - h.x) * e; h.x += dx; h.z += (tz - h.z) * e; h.y += (ty - h.y) * e; h.turn += (clamp(dx / dt * 0.05, -0.3, 0.3) - h.turn) * ease(3, dt);
+    const [tx, tz] = out(sin(h.t * 0.45) * 11, 23 + sin(h.t * 0.31) * 5), ty = 5.6 + sin(h.t * 0.8) * 1.1, e = ease(1.4, dt), dx = clamp((tx - h.x) * e, -34 * dt, 34 * dt); h.x += dx; h.z += (tz - h.z) * e; h.y += (ty - h.y) * e; h.turn += (clamp(dx / dt * 0.05, -0.3, 0.3) - h.turn) * ease(3, dt);
     const to = atan2(me.x - h.x, me.z - h.z) + (h.act === 'rocket' ? 0 : PI / 2 - 0.25); h.yaw += wrap(to - h.yaw) * ease(2.2, dt); h.next -= dt; if (S.mode !== 'fight' || h.next > 0) return;
     if (!h.act) { h.act = random() < 0.6 ? 'sweep' : 'rocket'; h.left = h.act === 'sweep' ? 26 : 3; h.next = h.act === 'sweep' ? 0.9 : 1.1; h.side = random() < 0.5 ? 1 : -1; if (h.act === 'sweep') sound('spin', [h.x, h.y, h.z], 1.5); return; }
     const gun = h.act === 'sweep', o = gun ? heliAt(-1.3, -0.3, 0.2) : heliAt(h.left % 2 ? 1.3 : -1.3, -0.6, 1.5), c = chest(), l = hypot(c[0] - o[0], c[1] - o[1], c[2] - o[2]), a = atan2(c[0] - o[0], c[2] - o[2]) + (gun ? (h.left / 13 - 1) * h.side * 0.2 : any(-0.02, 0.02)), b = Math.asin((c[1] - o[1]) / l), d = [sin(a) * cos(b), sin(b), cos(a) * cos(b)];
@@ -367,12 +385,13 @@ function walk(dt) {
 function ride(dt) {                                       // the rail
     me.eye += (EYE - me.eye) * ease(8, dt); let left = 6.4 * dt * min(1, 0.25 + S.t - S.rode); const way = S.path; S.bob += dt * 11;
     while (way.length && left > 0) { const [x, z] = way[0], dx = x - me.x, dz = z - me.z, l = hypot(dx, dz); if (l <= left) { me.x = x; me.z = z; left -= l; way.shift(); } else { me.x += dx / l * left; me.z += dz / l * left; left = 0; } }
+    push(S.solid, me, 0.36, 0.3, 1.9);                    // never through a corner
     if (S.t - (S.turned || 0) > 0.5) { let to = S.here.yaw; for (const [x, z] of way) if (hypot(x - me.x, z - me.z) > 1.5) { to = atan2(me.x - x, me.z - z); break; } me.yaw += wrap(to - me.yaw) * ease(3, dt); me.pitch -= me.pitch * ease(3, dt); }
     if (!way.length) { if (S.off) { S.off = false; enter(S.n + 1); S.path = route(back(me.x, me.z), [0, 2.4]) || [out(0, 2.4)]; } else fight(); }
 }
 function fight() { S.mode = 'fight'; S.clock = min(S.clock, 20) + S.sec.time; tell('Action', 1300); chime(G.audio, 'start'); next(); }
 function next() { S.wave++; const w = S.sec.waves[S.wave]; if (!w) return false; S.queue = w.map(e => [...e]); S.since = 0; return true; }
-function leave() { S.mode = 'rail'; S.rode = S.t; aiming = false; const [r, f] = S.sec.exit; S.off = true; S.foes = S.foes.filter(m => m.dead); S.bullets = []; S.grid = null; S.path = route(back(me.x, me.z), [r, f]) || [out(r, f)]; }
+function leave() { S.mode = 'rail'; S.rode = S.t; aiming = false; const [r, f] = S.sec.exit; S.off = true; S.foes = S.foes.filter(m => m.dead); waiting(S.n + 1); S.bullets = []; S.grid = null; S.path = route(back(me.x, me.z), [r, f]) || [out(r, f)]; }
 function clear() {
     const spare = round(S.clock); G.add(spare * 20); S.lives = min(LIVES, S.lives + 1); S.ammo.pistol = GUNS.pistol.size; S.load = 0; chime(G.audio, 'level'); S.mode = 'clear'; S.at = S.t;
     if (S.sec.boss) { S.mode = 'tally'; S.tally = { spare, rate: round(S.hits / max(1, S.shots) * 100) }; G.add(S.tally.rate * 50); saved = S.stage + 1 < STAGES.length ? [S.stage + 1, 0] : null; } else { saved = [S.stage, S.n + 1]; tell('Clear', 1300, `Time left ${spare}`); }
@@ -383,12 +402,13 @@ const score = () => Number((document.getElementById('g-score').textContent || '0
 function step(g, dt) {
     if (!S || !world.ready) return; if (shown !== S) build();
     const h = S.heli, at = h && [h.x, h.y, h.z]; if (h && g.running && !h.down) hover(g.audio, side(at), off(at)); else hover();
+    music(g.audio, g.running && !['tally', 'lost'].includes(S.mode) && { fight: S.mode === 'fight', left: S.clock, whole: S.sec.time, boss: !!S.sec.boss });
     if (!g.running) { S.idle = (S.idle || 0) + dt; return; }
     dt = min(dt, 0.05); S.t += dt; if (S.mode !== 'tally') S.fade = max(0, S.fade - dt * 2);
     if (S.mode === 'intro') { S.mode = 'arrive'; S.at = S.t; tell(`Stage ${S.stage + 1}`, 2200, STAGES[S.stage].name); }
     if (S.mode === 'arrive') { walk(dt); if (S.t - S.at > 2.2) fight(); }
     else if (S.mode === 'fight') {
-        walk(dt); S.since += dt; S.queue = S.queue.filter(e => { if ((e[3] || 0) > S.since) return true; arrive(e); return false; }); if (S.heli) fly(dt); S.clock -= dt; if (S.clock < 10 && ceil(S.clock) !== ceil(S.clock + dt)) chime(G.audio, 'click');
+        walk(dt); S.since += dt; let one = false; S.queue = S.queue.filter(e => { if (one || (e[3] || 0) > S.since) return true; one = true; arrive(e); return false; }); if (S.heli) fly(dt); S.clock -= dt; if (S.clock < 10 && ceil(S.clock) !== ceil(S.clock + dt)) chime(G.audio, 'click');
         if (!S.queue.length && !S.heli && S.mode === 'fight') { const n = COUNT(), more = S.wave + 1 < S.sec.waves.length; if (more ? n <= 1 && S.since > 3 : n === 0 && !S.bombs.some(b => !b.mine)) if (!next()) clear(); }
         if (S.clock <= 0 && S.mode === 'fight') lose('Out of time');
     } else if (S.mode === 'clear') { walk(dt); if (S.t - S.at > 1.5) leave(); }
@@ -516,9 +536,9 @@ const listen = on => { if (on === listening) return; listening = on; const f = o
 export const cover = {
     name: 'Duck and Cover', help: { mouse: 'Mouse aims, click shoots, right button looks closer.', touch: 'Left thumb walks, right thumb aims. Duck behind cover, beat the clock.' }, keys: 'WASD walks, hold C or Shift to duck, R reloads, the wheel changes guns. Beat the clock.',
     arena: () => ({ hx: 1, hz: 1, cz: 0 }),
-    start(g) { G = g; if (!hud) { hud = document.createElement('canvas'); hud.id = 'd-hud'; hud.setAttribute('aria-hidden', 'true'); ink = hud.getContext('2d'); document.getElementById('game').prepend(hud); } rest(); listen(true); fresh(...(saved || [0, 0])); world.load(); fetchSounds(); },
+    start(g) { G = g; if (!hud) { hud = document.createElement('canvas'); hud.id = 'd-hud'; hud.setAttribute('aria-hidden', 'true'); ink = hud.getContext('2d'); document.getElementById('game').prepend(hud); } rest(); listen(true); fresh(...(saved || [0, 0])); world.load(); fetchSounds(); compose(); },
     begin: lock, step, render, input,
     key(g, code) { if (code === 'KeyC' || code.startsWith('Shift')) keys.add('duck'); else if (g.running && code === 'KeyR') reload(); else if (g.running && /^Digit[1-4]$/.test(code)) swap(ORDER[code[5] - 1]); },
     keyup(g, code) { if (code === 'KeyC' || code.startsWith('Shift')) keys.delete('duck'); },
-    stop() { hover(); rest(); saved = null; listen(false); document.exitPointerLock?.(); hud?.remove(); hud = null; },           // leaving starts it over
+    stop() { hover(); music(); rest(); saved = null; listen(false); document.exitPointerLock?.(); hud?.remove(); hud = null; },           // leaving starts it over
 };
