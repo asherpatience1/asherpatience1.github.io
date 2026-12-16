@@ -1,7 +1,7 @@
 // Colossus: a hundred levels flown from behind, low over the moving ground. Things come out of
 // the horizon, shots fly at you, and every level bolts another attachment to your ship.
 // x is sideways, y is height, z is depth: the ship is at 0, the horizon at about -60.
-import { dot, draw, each, pose, within } from './ink.js';
+import { dot, draw, each, eye, pose, within } from './ink.js';
 import { PARTS, WEAPONS, SUPPORT, FORMS, formOf, KINDS, ROCKS, SECTORS, BOSSES, bossShapes, build, barrel, DRONE, CRATE, BONUS, ICONS } from './ship.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -474,6 +474,7 @@ export const colossus = {
         return within(whole, pose(x, y, z, yaw, pitch, roll));
     },
     paint(g, dt) {
+        eye.y = 0.3; eye.z = 0.95;                  // seen from behind and a little above
         const t = this.time, big = g.small ? 1.5 : 1, flow = t * 0.25;
         // the ground: peaks at the sides, shock waves, a light under the ship
         this.peaks.forEach((p, i) => { p.z += this.speed * dt; if (p.z > 8) { p.z -= 68.2; this.peak(g, p); } g.bump(i, p.x, p.z, p.h * clamp((p.z + 60) / 14, 0.001, 1), 1.3); });

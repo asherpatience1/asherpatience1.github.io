@@ -2,6 +2,7 @@
 // and theSite.js draws it. A shape is a list of edges, baked into points once.
 
 export const INK = 42000;
+export const eye = { y: 0.3, z: 0.95 };                      // the way to the camera, for shading: each game sets its own
 export const ink = { pos: new Float32Array(INK * 3), col: new Float32Array(INK * 4), n: 0 };
 
 export function dot(x, y, z, c, b, size) {
@@ -65,7 +66,7 @@ export function within(p, q) {
 // points slide along the edges; edges on the far side are dim, which makes a see-through shape read as solid
 export function draw(shape, m, c, bright, size, flow = 0) {
     const n = Math.min(shape.length / STRIDE, INK - ink.n), { pos, col } = ink;
-    const k = 1 / (Math.hypot(m[0], m[3], m[6]) || 1), vy = 0.3 * k, vz = 0.95 * k;      // seen from behind and a little above
+    const k = 1 / (Math.hypot(m[0], m[3], m[6]) || 1), vy = eye.y * k, vz = eye.z * k;
     let p = ink.n * 3, q = ink.n * 4;
     for (let i = 0, o = 0; i < n; i++, o += STRIDE) {
         let t = shape[o + 6] + flow; t -= Math.floor(t);

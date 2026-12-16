@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three.bundle.min.js';
 import { createArcade, OBJECTS, BUMPS } from './games.js';
 import { ink, INK } from './ink.js';
+import { setStage } from './cast.js';
 
 // ---------------------------------------------------------------------------
 // Layout of the world: five nodes on a wireframe terrain. The mound, the camera
@@ -608,7 +609,7 @@ const inked = new THREE.Points(inkGeometry, new THREE.ShaderMaterial({
     varying vec3 vC;
     void main() { gl_FragColor = vec4(vC * smoothstep(0.5, 0.15, length(gl_PointCoord - 0.5)), 1.0); }`,
 }));
-inked.frustumCulled = false;
+inked.frustumCulled = false; inked.renderOrder = 4;
 
 // the four white orbs, each on a thin beam
 const orbGeometry = new THREE.PlaneGeometry(1, 1);
@@ -639,16 +640,17 @@ const orbs = IDS.map(id => {
 });
 
 scene.add(terrain, ...orbs, cloud, inked);
+setStage(scene, inked.material.uniforms.uAt.value);
 
 // ---------------------------------------------------------------------------
 // Post: bloom, then one pass for glitch, colour split, scanlines and grain
 // ---------------------------------------------------------------------------
 
 const finalShader = {
-    uniforms: { tDiffuse: { value: null }, uTime: world.uTime, uGlitch: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uFlat: { value: calm ? 1 : 0 } },
+    uniforms: { tDiffuse: { value: null }, uTime: world.uTime, uGlitch: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uFlat: { value: calm ? 1 : 0 }, uLines: { value: 0.1 } },
     vertexShader: quadVert,
     fragmentShader: /* glsl */`
-    uniform sampler2D tDiffuse; uniform float uTime, uGlitch, uFlat; uniform vec2 uRes; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform float uTime, uGlitch, uFlat, uLines; uniform vec2 uRes; varying vec2 vUv;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main() {
         vec2 uv = vUv, c = vUv - 0.5;
@@ -657,7 +659,7 @@ const finalShader = {
         uv.x += (band - 0.5) * step(1.0 - uGlitch * 0.45, band) * uGlitch * 0.22;
         vec2 split = c * dot(c, c) * 0.005 + vec2(uGlitch * 0.007, 0.0);
         vec3 col = vec3(texture2D(tDiffuse, uv + split).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - split).b);
-        col *= 1.0 - 0.10 * step(0.5, fract(vUv.y * uRes.y / 4.0));
+        col *= 1.0 - uLines * step(0.5, fract(vUv.y * uRes.y / 4.0));
         col *= 1.0 - dot(c, c) * 0.9;
         col += (hash(vUv + fract(uTime) * (1.0 - uFlat)) - 0.5) * 0.022;
         gl_FragColor = vec4(col, 1.0);
@@ -671,7 +673,6 @@ const view = { sx: 0, sy: 0, fw: 1, fh: 1 };          // where the subject shoul
 function layout() {
     if (!renderer) return;
     W = innerWidth; H = innerHeight;
-    shot = null;
     const head = $('head').getBoundingClientRect(), panel = $('panel').getBoundingClientRect();
     const shut = $('panel').classList.contains('shut');
     const beside = panel.right < W * 0.62;
@@ -696,7 +697,6 @@ function layout() {
 // Travel
 // ---------------------------------------------------------------------------
 
-let shot = null;                                 // camera for the game on screen
 let current = IDS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'about';
 let glitch = 0, pulseAge = 99, pulseGain = 0, mix = 1, sinceTravel = 0;
 
@@ -739,10 +739,9 @@ function depart(id) {
 
 // the games in TIME-KILLER
 const arcade = createArcade({
-    uniforms: world, origin: NODES.timekiller.pos, pulse,
-    kick: (x, y, z, power) => simUniforms.uKick.value.set(x, y, z, power),
+    uniforms: world, origin: NODES.timekiller.pos,
     glitch: power => { if (!calm) glitch = power; },
-    changed: () => { shot = null; layout(); },
+    changed: layout,
     small,
     project: (x, y, z) => { tmp.set(x, y, z).project(camera); return [(tmp.x + 1) / 2 * W, (1 - tmp.y) / 2 * H]; },
 });
@@ -900,8 +899,7 @@ function frame(now) {
     const first = !cam.dist, follow = first || calm ? 1 : ease(1.7, dt);
     cam.dist += (dist - cam.dist) * follow;
     if (playing) {
-        if (!arcade.deep) shot ||= arcade.view(camera.fov, camera.aspect, $('head').getBoundingClientRect().bottom / H);
-        const to = arcade.cam || shot, go = ease(arcade.cam ? 2.6 + Math.min(playT, 1.6) * 6 : 2.6, dt);      // glides in, then keeps up
+        const to = arcade.cam, go = ease(2.6 + Math.min(playT, 1.6) * 6, dt);      // glides in, then keeps up
         camera.position.lerp(tmp.set(node.pos[0] + (to.x || 0), to.y, node.pos[1] + to.z), go);
         look.lerp(tmp.set(node.pos[0] + (to.lx || 0), to.ly || 0, node.pos[1] + to.look), go);
     } else {
@@ -954,7 +952,9 @@ function frame(now) {
     });
 
     const steps = dt > 1 / 45 ? 2 : 1;
-    for (let i = 0; i < steps; i++) simulate(dt / steps);
+    const painted = document.body.classList.contains('table');              // Hexfront has its own ground and needs no particles, glow or scanlines: that halves the work
+    if (!painted) for (let i = 0; i < steps; i++) simulate(dt / steps);
+    cloud.visible = terrain.visible = !painted; bloom.enabled = !painted; finalPass.uniforms.uLines.value = painted ? 0 : 0.1;
     composer.render(dt);
 }
 
