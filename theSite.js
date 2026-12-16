@@ -92,6 +92,7 @@ const GESTURES = {
     skills:  { clip: 1, rate: 1.3, lead: 1.1 },
     contact: { clip: 2, rate: 1.3, lead: 1.0 },
     projects: { clip: 3, rate: 1.8, lead: 1.15 },
+    games: { clip: 1, rate: 1.3, lead: 1.1 },               // to the left as well
 };
 const figure = { clips: [], clip: null, frame: -1, t: 0, rate: 1, fps: 15, now: null };
 
