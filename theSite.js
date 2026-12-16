@@ -719,7 +719,7 @@ function travel(id) {
     }
     if (id === current) return;
     const g = GESTURES[id];
-    if (g && current === 'about' && !calm && sinceTravel > 1.5) {
+    if (g && current === 'about' && sinceTravel > 1.5) {
         playClip(g.clip, g.rate);
         leaving = { id, at: time + g.lead };
     } else depart(id);
