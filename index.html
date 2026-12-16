@@ -1,162 +1,120 @@
-<html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Asher Patience - Software Engineer</title>
+<meta name="description" content="Asher Patience is a software engineer with 15 years of building web platforms, automation, games, custom tools and real-time 3D.">
+<meta name="theme-color" content="#000000">
+<meta property="og:title" content="Asher Patience - Software Engineer">
+<meta property="og:description" content="Web platforms, automation, games, custom tools and real-time 3D.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://asherpatience1.github.io/">
+<meta property="og:image" content="https://asherpatience1.github.io/assets/preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="preload" href="assets/saira.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="index.css">
+</head>
+<body>
 
-    <head>
+<canvas id="c" aria-hidden="true"></canvas>
 
-        <style>
+<header id="head">
+    <a class="brand" href="#about" aria-label="Asher Patience, home">
+        <span class="emblem"></span>
+        <h1>Asher Patience</h1>
+    </a>
+    <nav aria-label="Sections">
+        <a href="#about">About</a>
+        <a href="#skills">Skills</a>
+        <a href="#projects">Projects</a>
+        <a href="#timekiller">Time-Killer</a>
+        <a href="#contact">Contact</a>
+    </nav>
+</header>
 
-            body{
+<main id="panel">
+    <button id="toggle" type="button" aria-expanded="true" aria-controls="screen">Hide</button>
+    <div id="screen" tabindex="0">
 
-                overflow: hidden;
-                margin: 0;
+        <section id="s-about">
+            <h2>About</h2>
+            <p class="lead">I turn difficult ideas into working software. Web platforms, automation, games, custom tools, real-time 3D: if it can be built, I can work out how.</p>
+            <dl>
+                <dt>Role</dt><dd>Software engineer</dd>
+                <dt>Experience</dt><dd>15 years building software</dd>
+                <dt>Nationality</dt><dd>Australian</dd>
+                <dt>Location</dt><dd>Remote, worldwide</dd>
+                <dt>Interests</dt><dd>Future tech, game development, martial arts</dd>
+            </dl>
+        </section>
 
-            }
+        <section id="s-skills">
+            <h2>Skills</h2>
+            <dl>
+                <dt>Languages</dt><dd>C#, JavaScript, Python, C++</dd>
+                <dt>Platforms</dt><dd>Web, Node.js, .NET, integrations, data streaming</dd>
+                <dt>3D + games</dt><dd>Unity, Three.js, WebGL, shaders, VR and AR, multiplayer</dd>
+                <dt>Data</dt><dd>Automation, maps and GIS, point clouds, procedural geometry</dd>
+                <dt>Tooling</dt><dd>AI-assisted development, Claude Code, Git, Blender</dd>
+                <dt>Leadership</dt><dd>Architecture, running teams, training</dd>
+            </dl>
+        </section>
 
-            @font-face {
-            
-                font-family: myFont;
-                src: url(monogram_extended.ttf);
-            
-            } 
+        <section id="s-projects">
+            <h2>Projects</h2>
+            <p class="lead">Work you can open in your browser.</p>
+            <a class="work" href="https://monolithxr.co" target="_blank" rel="noopener">
+                <strong>MonolithXR</strong>
+                <span>My platform for presenting property as interactive 3D in the browser. Unity and Three.js.</span>
+            </a>
+            <a class="work" href="https://lotfourteen.com.au/virtual-tour" target="_blank" rel="noopener">
+                <strong>Lot Fourteen</strong>
+                <span>Public 3D tour of an innovation precinct, with themed layers and a guided story. CesiumJS.</span>
+            </a>
+            <p class="note">This page simulates <span id="count">65,536</span> particles on your graphics card.</p>
+        </section>
 
-            .textBox{
+        <section id="s-timekiller">
+            <h2>Time-Killer</h2>
+            <p class="lead">Four small games, played on the ground in front of you.</p>
+            <button class="work" type="button" data-game="gravity"><strong>Gravity Well</strong><span>Raise hills to roll the lights into the hole.</span><em></em></button>
+            <button class="work" type="button" data-game="chain"><strong>Chain Reaction</strong><span>One tap. Make it count.</span><em></em></button>
+            <button class="work" type="button" data-game="signal"><strong>Long Signal</strong><span>Snake, on the mesh.</span><em></em></button>
+            <button class="work" type="button" data-game="ridge"><strong>Ridge Run</strong><span>Fly low, miss the peaks.</span><em></em></button>
+        </section>
 
-                position: absolute;
-                top: 75%;
-                left: 50%;
-                text-align: left;
-                transform: translate(-50%,-50%);
-                z-index: 10;
-                color: #3b5998;
-                font-family: myFont;
-                text-shadow: 1px 2px #071647;
-                height: 40%;
-                width: 30%;
-            }
-              
-            .logo1{
+        <section id="s-contact">
+            <h2>Contact</h2>
+            <p class="lead">Got something that needs building, fixing or figuring out? Write to me.</p>
+            <a class="mail" href="mailto:asherpatience1@gmail.com">asherpatience1@gmail.com</a>
+            <dl>
+                <dt>Platform</dt><dd><a href="https://monolithxr.co" target="_blank" rel="noopener">monolithxr.co</a></dd>
+            </dl>
+        </section>
+    </div>
+</main>
 
-                position: absolute;
-                top: 13%;
-                left: 50%;
-                text-align: center;
-                display: block;
-                transform: translate(-50%,-50%);
+<div id="game" hidden>
+    <div id="g-bar">
+        <p><span>Score</span><b id="g-score">0</b></p>
+        <p><span id="g-label">Time</span><b id="g-value">0</b></p>
+        <p class="extra"><span>Best</span><b id="g-best">0</b></p>
+        <button id="g-sound" type="button">Sound on</button>
+        <button id="g-exit" type="button">Exit</button>
+    </div>
+    <p id="g-say" aria-live="polite"></p>
+    <div id="g-card" role="status">
+        <h2 id="g-title"></h2>
+        <p id="g-text"></p>
+        <button id="g-go" class="mail" type="button">Start</button>
+    </div>
+</div>
 
-            }
+<p id="hint">Press and hold to gather the particles</p>
+<div id="tip" aria-hidden="true"></div>
 
-            .infoClass{
-
-                position: absolute;
-                bottom: 1%;
-                left: 50%;
-                text-align: center;
-                display: block;
-                transform: translate(-50%,0%);
-
-            }
-
-            .btn1{
-
-                position: absolute;
-                top: 25%;
-                right: 55%;
-                text-align: center;
-                display: block;
-                transform: translate(0,0);
-
-            }
-
-            .btn2{
-
-                position: absolute;
-                top: 32%;
-                right: 50%;
-                text-align: center;
-                display: block;
-                transform: translate(0,0);
-
-            }
-
-            .btn3{
-
-                position: absolute;
-                top: 32%;
-                left: 55%;
-                text-align: center;
-                display: block;
-                transform: translate(0,0);
-
-            }
-
-            .btn4{
-
-                position: absolute;
-                top: 25%;
-                left: 50%;
-                text-align: center;
-                display: block;
-                transform: translate(0,0);
-
-            }
-
-        </style>
-
-        <title>
-
-            Asher Patience - Software Developer
-
-        </title>
-
-        <style>
-        
-            body {margin: 0;}
-            canvas {width: 100%; height: 100%;}
-            
-        </style>
-
-    </head>
-
-    <body id="c">
-
-        <font class="textBox" id="textBox" font-size="24px">TESTING</font>
-
-        <logo1><img src="newLogo.png" alt="DIOVEC_logo" style=
-            "max-width:700px;
-            max-height:180px;
-            height:auto;
-            width:auto;" 
-            class="logo1" align="middle"></logo1>
-
-        <info1><img id="infoImage" src="PANEL.png" style=
-            "max-width:80%;
-            max-height:50%;
-            min-height:50%;
-            height:auto;
-            width:auto;"
-            class="infoClass" align="middle"></info1>
-
-        <input id="btn1" class="btn1" type="image" src="btnAbout.png" alt="ABOUT" style="height:6%">
-        <input id="btn2" class="btn2" type="image" src="btnSkills.png" alt="SKILLS" style="height:6%">
-        <input id="btn3" class="btn3" type="image" src="btnContact.png" alt="CONTACT" style="height:6%">
-        <input id="btn4" class="btn4" type="image" src="btnVoid.png" alt="VOID" style="height:6%">
-
-        <script src = "three.js"></script>
-        <script src = "OBJLoader.js"></script>
-
-        <script src="CopyShader.js"></script>
-        <script src="ConvolutionShader.js"></script>
-        <script src="EffectComposer.js"></script>
-        <script src="RenderPass.js"></script>
-        <script src="ShaderPass.js"></script>
-        <script src="BokehShader.js"></script>
-        <script src="BokehPass.js"></script> 
-
-        <script src="BloomPass.js"></script>
-        <script src="DigitalGlitch.js"></script>
-        <script src="GlitchPass.js"></script>
-
-        <script src = "theSite.js"></script>
-
-    </body>
-
+<script type="module" src="theSite.js"></script>
+</body>
 </html>
