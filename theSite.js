@@ -1,5 +1,6 @@
 import * as THREE from './vendor/three.bundle.min.js';
 import { createArcade, OBJECTS, BUMPS } from './games.js';
+import { ink, INK } from './ink.js';
 
 // ---------------------------------------------------------------------------
 // Layout of the world: five nodes on a wireframe terrain. The mound, the camera
@@ -586,6 +587,29 @@ const cloud = new THREE.Points(cloudGeometry, new THREE.ShaderMaterial({
 }));
 cloud.frustumCulled = false;
 
+// shapes drawn as points along their edges, for the games (ink.js fills the buffers)
+const inkGeometry = new THREE.BufferGeometry();
+inkGeometry.setAttribute('position', new THREE.BufferAttribute(ink.pos, 3).setUsage(35048));         // 35048: changes every frame
+inkGeometry.setAttribute('ink', new THREE.BufferAttribute(ink.col, 4).setUsage(35048));
+const inked = new THREE.Points(inkGeometry, new THREE.ShaderMaterial({
+    uniforms: { uScale: cloud.material.uniforms.uScale, uAt: { value: new THREE.Vector3(NODES.timekiller.pos[0], 0, NODES.timekiller.pos[1]) } },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */`
+    attribute vec4 ink;                 // colour, size
+    uniform float uScale; uniform vec3 uAt; varying vec3 vC;
+    void main() {
+        vec4 mv = viewMatrix * vec4(position + uAt, 1.0);
+        gl_Position = projectionMatrix * mv;
+        float size = uScale * ink.w / max(-mv.z, 0.1);
+        gl_PointSize = clamp(size, 1.4, 160.0);
+        vC = ink.rgb * clamp(size / 1.4, 0.3, 1.0) * smoothstep(1.0, 4.5, -mv.z);
+    }`,
+    fragmentShader: /* glsl */`
+    varying vec3 vC;
+    void main() { gl_FragColor = vec4(vC * smoothstep(0.5, 0.15, length(gl_PointCoord - 0.5)), 1.0); }`,
+}));
+inked.frustumCulled = false;
+
 // the four white orbs, each on a thin beam
 const orbGeometry = new THREE.PlaneGeometry(1, 1);
 const orbs = IDS.map(id => {
@@ -614,7 +638,7 @@ const orbs = IDS.map(id => {
     return orb;
 });
 
-scene.add(terrain, ...orbs, cloud);
+scene.add(terrain, ...orbs, cloud, inked);
 
 // ---------------------------------------------------------------------------
 // Post: bloom, then one pass for glitch, colour split, scanlines and grain
@@ -719,6 +743,8 @@ const arcade = createArcade({
     kick: (x, y, z, power) => simUniforms.uKick.value.set(x, y, z, power),
     glitch: power => { if (!calm) glitch = power; },
     changed: () => { shot = null; layout(); },
+    small,
+    project: (x, y, z) => { tmp.set(x, y, z).project(camera); return [(tmp.x + 1) / 2 * W, (1 - tmp.y) / 2 * H]; },
 });
 addEventListener('hashchange', () => {
     const id = location.hash.slice(1);
@@ -748,6 +774,7 @@ function toGame(kind, e) {                       // where on the ground, for the
     const [x, z] = NODES.timekiller.pos;
     ray.setFromCamera(pointer.ndc, camera);
     if (ray.ray.intersectPlane(ground, hit)) arcade.point(kind, e, hit.x - x, hit.z - z);
+    else if (arcade.deep) arcade.point(kind, e, 0, 0);        // above the horizon
 }
 canvas.addEventListener('pointermove', e => { movePointer(e); if (arcade.playing) toGame('move', e); });
 canvas.addEventListener('pointerleave', e => { pointer.over = false; if (arcade.playing) toGame('leave', e); });
@@ -795,7 +822,7 @@ function findNode() {
 
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 const cam = { yaw: 0, tilt: 0, x: 0, z: 0, drift: 0, next: 0, dist: 0 };
-let last = 0, time = 0, slow = 0, frames = 0;
+let last = 0, time = 0, slow = 0, frames = 0, playT = 0;
 
 function simulate(dt) {
     simUniforms.uDt.value = dt;
@@ -851,6 +878,9 @@ function frame(now) {
     if (current === 'about') stepClip(dt);
     const playing = arcade.playing;
     arcade.step(dt);
+    playT = playing ? playT + dt : 0;
+    inkGeometry.setDrawRange(0, ink.n);
+    for (const [name, size] of [['position', 3], ['ink', 4]]) { const a = inkGeometry.attributes[name]; a.clearUpdateRanges(); a.addUpdateRange(0, ink.n * size); a.needsUpdate = true; }
     const on = playing && away < 1 ? 1 : 0;
     simUniforms.uPlay.value = Math.abs(on - simUniforms.uPlay.value) < 0.004 ? on : simUniforms.uPlay.value + (on - simUniforms.uPlay.value) * ease(4, dt);
 
@@ -870,10 +900,10 @@ function frame(now) {
     const first = !cam.dist, follow = first || calm ? 1 : ease(1.7, dt);
     cam.dist += (dist - cam.dist) * follow;
     if (playing) {
-        shot ||= arcade.view(camera.fov, camera.aspect, $('head').getBoundingClientRect().bottom / H);
-        const go = ease(2.6, dt);
-        camera.position.lerp(tmp.set(node.pos[0], shot.y, node.pos[1] + shot.z), go);
-        look.lerp(tmp.set(node.pos[0], 0, node.pos[1] + shot.look), go);
+        if (!arcade.deep) shot ||= arcade.view(camera.fov, camera.aspect, $('head').getBoundingClientRect().bottom / H);
+        const to = arcade.cam || shot, go = ease(arcade.cam ? 2.6 + Math.min(playT, 1.6) * 6 : 2.6, dt);      // glides in, then keeps up
+        camera.position.lerp(tmp.set(node.pos[0] + (to.x || 0), to.y, node.pos[1] + to.z), go);
+        look.lerp(tmp.set(node.pos[0] + (to.lx || 0), to.ly || 0, node.pos[1] + to.look), go);
     } else {
     tmp.set(f.x + cam.x, 0, f.y);
     const up = node.cam[1] + pointer.ndc.y * -0.5;

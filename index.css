@@ -135,6 +135,26 @@ button.work::after { top: 23px; }
 #g-card p { margin: 0 auto 24px; max-width: 420px; font-size: 18px; text-wrap: balance; }
 #g-card .mail { margin: 0; cursor: pointer; font-family: inherit; }
 
+/* Colossus: hull, shield and boss bars, the overdrive button, names of attachments */
+#g-ship, #g-power, #g-tags { display: none; }
+.deep #g-ship { position: absolute; top: 88px; left: 50%; transform: translateX(-50%); width: min(560px, calc(100vw - 2 * var(--edge))); display: flex; gap: 22px; }
+#g-ship p { flex: 1; }
+#g-ship span { display: block; margin-bottom: 3px; color: var(--dim); font-size: 14px; line-height: 1.2; }
+#g-ship i, #g-power i { display: block; height: 3px; background: var(--line); }
+#g-ship b, #g-power b { display: block; height: 100%; background: #9db8ff; box-shadow: 0 0 10px #6f93f5; transform-origin: left; }
+#m-hull { background: var(--white) !important; }
+#m-foe { background: #d58cff !important; box-shadow: 0 0 10px #a45cf0 !important; }
+.deep #g-power { position: absolute; right: var(--edge); bottom: max(28px, env(safe-area-inset-bottom)); display: block; width: 148px; min-height: 52px; padding: 10px 16px 12px; border: 1px solid var(--line); background: rgba(10, 16, 36, .5); color: var(--dim); font: inherit; font-size: 16px; text-align: left; cursor: pointer; touch-action: none; -webkit-user-select: none; user-select: none; }
+#g-power span { display: block; margin-bottom: 6px; line-height: 1.2; }
+#g-power.ready { border-color: var(--white); color: var(--white); background: rgba(84, 122, 215, .4); box-shadow: 0 0 30px rgba(111, 147, 245, .55); }
+.deep #g-tags { display: block; }
+#g-tags p { position: absolute; left: 0; top: 0; width: 180px; text-align: center; line-height: 1.25; text-shadow: 0 0 8px #000, 0 0 8px #000; }
+#g-tags strong { display: block; color: var(--white); font-size: 19px; font-weight: 400; font-stretch: 112%; }
+#g-tags span { font-size: 15px; }
+#g-new { display: block; margin: 12px auto 0; padding: 10px; min-height: 44px; border: 0; background: none; color: var(--dim); font: inherit; cursor: pointer; }
+#g-new:hover { color: var(--white); }
+.deep #g-say { top: 128px; font-size: 24px; }
+
 /* ---------- tall / narrow screens: scene above, text underneath ---------- */
 
 @media (max-width: 760px), (max-aspect-ratio: 1/1) {
@@ -177,11 +197,16 @@ button.work::after { top: 23px; }
     dt, dd { padding: 6px 0; }
     #hint { display: none; }
 }
-/* small screens: the four games as a 2 x 2 block, so all of them are in reach */
+/* small screens: the big game on top, the four small ones as a 2 x 2 block */
 @media (max-width: 760px), (max-aspect-ratio: 1/1), (max-height: 520px) {
     #s-timekiller.on { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
-    #s-timekiller h2, #s-timekiller .lead { grid-column: 1 / -1; }
-    #s-timekiller .lead { margin-bottom: 10px; }
+    #s-timekiller h2, #s-timekiller .lead, #s-timekiller [data-game=colossus] { grid-column: 1 / -1; }
+    .deep #g-ship { top: 70px; }
+    #g-tags p { width: 108px; }
+    #g-tags strong { font-size: 16px; }
+    #g-tags span { font-size: 13.5px; }
+    .deep #g-power { width: 124px; right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); }
+    #s-timekiller .lead { display: none; }
     #s-timekiller .work { min-height: 62px; padding: 10px 20px 10px 0; }
     #s-timekiller .work strong { font-size: 18px; white-space: nowrap; }
     #s-timekiller .work span { display: none; }
@@ -191,5 +216,5 @@ button.work::after { top: 23px; }
 }
 @media (max-width: 860px) { .playing .brand h1 { display: none; } }
 @media (max-width: 380px) { #g-bar .extra { display: none; } #s-timekiller .work strong { font-size: 16.5px; } }
-@media (max-height: 520px) and (min-aspect-ratio: 1/1) { #g-bar { top: 4px; height: 40px; } #g-card { padding: 20px 0; } #g-card p { margin-bottom: 14px; } }
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) { .deep #g-ship { top: 48px; width: 46vw; } .deep #g-say { top: 72px; font-size: 20px; } #s-timekiller .work { min-height: 0; padding: 5px 20px 5px 0; } #g-bar { top: 4px; height: 40px; } #g-card { padding: 20px 0; } #g-card p { margin-bottom: 14px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

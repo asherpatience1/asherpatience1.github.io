@@ -1,4 +1,7 @@
-// Time-Killer: four small games played on the terrain. The ground bends (uBump) and every
+import { colossus } from './colossus.js';
+import { ink } from './ink.js';
+
+// Time-Killer: Colossus (its own file) and four small games played on the terrain. The ground bends (uBump) and every
 // object is a swarm of the page's own particles (uObj). theSite.js draws; this file only plays.
 // Positions are x, z on the ground, measured from the middle of the arena.
 
@@ -17,6 +20,7 @@ function field(aspect) {
 const corners = a => [[-a.hx, 0, -a.hz], [a.hx, 0, -a.hz], [-a.hx, 0, a.hz], [a.hx, 0, a.hz]];
 
 const GAMES = {
+    colossus,
     // ---------------------------------------------------------------- push lights into a hole
     gravity: {
         name: 'Gravity Well',
@@ -279,22 +283,23 @@ const GAMES = {
 // The machine the games run on
 // ---------------------------------------------------------------------------
 
-export function createArcade({ uniforms, origin, pulse, kick, glitch, changed }) {
+export function createArcade({ uniforms, origin, pulse, kick, glitch, changed, small, project }) {
     const $ = id => document.getElementById(id);
     const touch = matchMedia('(pointer: coarse)').matches;
     const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
     const best = id => +store.get('best-' + id) || 0;
     const bumps = uniforms.uBump.value, objects = uniforms.uObj.value;
     const held = new Set();
-    let id = null, game = null, score = 0, tapped = false, queue = [], swipe = null, sound = store.get('sound') !== 'off', audio = null, sayTimer = 0, endedAt = 0;
+    let id = null, game = null, score = 0, tapped = false, queue = [], swipe = null, sound = store.get('sound') !== 'off', audio = null, sayTimer = 0, endedAt = 0, popAt = 0, noise = null, fresh = false;
 
     const g = {
-        arena: null, running: false, over: false, keyed: false, time: 0,
-        pointer: { x: 0, z: 0, on: false },
+        arena: null, cam: null, small, store, running: false, over: false, keyed: false, time: 0,
+        pointer: { x: 0, z: 0, u: 0, v: 0, on: false, touch: false, id: 0 },       // x, z on the ground; u, v on the screen, -1 to 1
         bump(i, x, z, h, w) { bumps[i].set(x, z, h, 1 / (w * w)); },
         hoop(i, x, z, r, h) { bumps[i].set(x, z, h, -Math.max(r, 0.01)); },          // negative width means a ring of that radius
         glow(i, x, z, size) { bumps[i].set(x, z, size * 0.5, 2.2); },                // a light shines on, and lifts, the ground under it
         object(i, x, z, size, lift = 0) { objects[i].set(x, this.height(x, z) + size * 0.8 + lift, z, size); },
+        orb(i, x, y, z, size) { objects[i].set(x, y, z, size); },
         height(x, z) {
             let y = 0, hoop = 0;
             for (const b of bumps) if (b.z) {
@@ -311,9 +316,34 @@ export function createArcade({ uniforms, origin, pulse, kick, glitch, changed })
         useKeys() { this.keyed = true; this.pointer.on = false; },
         tap() { const t = tapped; tapped = false; return t; },
         turns() { const q = queue; queue = []; return q; },
+        set(n) { score = 0; this.add(n); },
         add(n) { score += n; $('g-score').textContent = score.toLocaleString('en-US'); },
         status(label, value) { if ($('g-label').textContent !== label) $('g-label').textContent = label; if ($('g-value').textContent !== String(value)) $('g-value').textContent = value; },
-        say(text) { $('g-say').textContent = text; $('g-say').classList.remove('pop'); void $('g-say').offsetWidth; $('g-say').classList.add('pop'); clearTimeout(sayTimer); sayTimer = setTimeout(() => { $('g-say').classList.remove('pop'); }, 1300); },
+        say(text, ms = 1300) { $('g-say').textContent = text; $('g-say').classList.remove('pop'); void $('g-say').offsetWidth; $('g-say').classList.add('pop'); clearTimeout(sayTimer); sayTimer = setTimeout(() => { $('g-say').classList.remove('pop'); }, ms); },
+        meters(hull, shield, power, foe) {           // 0 to 1; foe below 0 means there is none
+            $('m-hull').style.transform = `scaleX(${hull})`; $('m-shield').style.transform = `scaleX(${shield})`; $('m-power').style.transform = `scaleX(${power})`;
+            $('g-power').classList.toggle('ready', power >= 1 && this.running);
+            $('g-foe').hidden = foe < 0; if (foe >= 0) $('m-foe').style.transform = `scaleX(${foe})`;
+        },
+        tags(list) {                                 // labels that follow things in the scene
+            [...$('g-tags').children].forEach((el, i) => {
+                const t = list[i]; el.hidden = !t;
+                if (!t) return;
+                const [px, py] = project(origin[0] + t.x, t.y, origin[1] + t.z);
+                if (el.firstChild.textContent !== t.title) { el.firstChild.textContent = t.title; el.lastChild.textContent = t.text; }
+                el.style.transform = `translate(${px}px, ${py}px) translate(-50%, 0)`;
+            });
+        },
+        pop(size) {                                  // an explosion: filtered noise
+            const now = performance.now();
+            if (!sound || !audio || now - popAt < 45) return;
+            popAt = now;
+            if (!noise) { noise = audio.createBuffer(1, audio.sampleRate, audio.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+            const s = audio.createBufferSource(), f = audio.createBiquadFilter(), v = audio.createGain(), t = audio.currentTime, len = 0.18 + size * 0.6;
+            s.buffer = noise; f.type = 'lowpass'; f.frequency.setValueAtTime(1600, t); f.frequency.exponentialRampToValueAtTime(120, t + len);
+            v.gain.setValueAtTime(0.05 + size * 0.1, t); v.gain.exponentialRampToValueAtTime(0.0001, t + len);
+            s.connect(f).connect(v).connect(audio.destination); s.start(t, Math.random() * 0.2); s.stop(t + len);
+        },
         burst(x, z, power) { kick(origin[0] + x, 0.4, origin[1] + z, power); },
         ripple(x, z, power) { pulse(origin[0] + x, origin[1] + z, power); },
         shake(power) { glitch(power); },
@@ -326,22 +356,24 @@ export function createArcade({ uniforms, origin, pulse, kick, glitch, changed })
             v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(0.07, t + 0.012); v.gain.exponentialRampToValueAtTime(0.0001, t + len);
             o.connect(v).connect(audio.destination); o.start(t); o.stop(t + len + 0.05);
         },
-        end(reason) {
+        end(reason, text, button) {
             if (!this.running) return;
             this.running = false; this.over = true; endedAt = performance.now();
-            const record = score > best(id);
+            const record = score > best(id), go = button || 'Play again';
             if (record) store.set('best-' + id, score);
-            card(record ? 'New best' : reason, `${record ? reason + '. ' : ''}You scored ${score.toLocaleString('en-US')}.${record ? '' : ` Your best is ${best(id).toLocaleString('en-US')}.`}`, 'Play again');
+            if (text) card(reason, text, go);
+            else card(record ? 'New best' : reason, `${record ? reason + '. ' : ''}You scored ${score.toLocaleString('en-US')}.${record ? '' : ` Your best is ${best(id).toLocaleString('en-US')}.`}`, go);
             showBest();
         },
     };
 
-    function card(title, text, button) {
+    function card(title, text, button, other) {
+        $('g-new').hidden = !other; $('g-new').textContent = other || '';
         $('g-title').textContent = title; $('g-text').textContent = text; $('g-go').textContent = button;
         $('g-card').hidden = false;
     }
     function showBest() {
-        for (const b of document.querySelectorAll('[data-game]')) { const n = best(b.dataset.game); b.querySelector('em').textContent = n ? `Best ${n.toLocaleString('en-US')}` : ''; }
+        for (const b of document.querySelectorAll('[data-game]')) { const n = best(b.dataset.game); b.querySelector('em').textContent = GAMES[b.dataset.game].badge ? GAMES[b.dataset.game].badge(g) : n ? `Best ${n.toLocaleString('en-US')}` : ''; }
         if (id) $('g-best').textContent = best(id).toLocaleString('en-US');
     }
     function clear() { for (const b of bumps) b.set(0, 0, 0, 1); for (const o of objects) o.w = 0; }
@@ -350,14 +382,17 @@ export function createArcade({ uniforms, origin, pulse, kick, glitch, changed })
         g.arena = game.arena(innerWidth / Math.max(innerHeight - 70, 200));
         uniforms.uArena.value.set(g.arena.hx, g.arena.hz, g.arena.cz);
         g.scroll(0, 0);
-        score = 0; g.over = false; g.running = false; g.keyed = false; g.pointer.on = false; tapped = false; queue = []; swipe = null;
+        score = 0; g.over = false; g.running = false; g.keyed = false; g.cam = null; g.pointer.on = false; tapped = false; queue = []; swipe = null;
         g.add(0); $('g-say').textContent = '';
-        game.start(g);
+        g.tags([]);
+        game.start(g, fresh); fresh = false;
     }
     function open(next) {
         id = next; game = GAMES[id];
         setup(); showBest();
-        card(game.name, touch ? game.help.touch : `${game.help.mouse} ${game.keys}`, 'Start');
+        const help = touch ? game.help.touch : `${game.help.mouse} ${game.keys}`, saved = game.card?.(g);
+        card(game.name, saved ? `${saved.text} ${help}` : help, saved?.go || 'Start', saved?.alt);
+        document.body.classList.toggle('deep', !!game.deep);
         document.body.classList.add('playing');
         $('game').hidden = false;
         $('g-go').focus({ preventScroll: true });
@@ -376,14 +411,17 @@ export function createArcade({ uniforms, origin, pulse, kick, glitch, changed })
     function close() {
         if (!game) return;
         const was = id;
-        game = id = null; g.running = false; held.clear(); clear(); g.scroll(0, 0);
-        document.body.classList.remove('playing');
+        game = id = null; g.running = false; g.cam = null; held.clear(); clear(); g.scroll(0, 0); g.tags([]);
+        document.body.classList.remove('playing', 'deep');
+        showBest();
         $('game').hidden = true;
         changed();
         document.querySelector(`[data-game="${was}"]`)?.focus({ preventScroll: true });
     }
 
     $('g-go').addEventListener('click', begin);
+    $('g-new').addEventListener('click', () => { fresh = true; setup(); begin(); });
+    $('g-power').addEventListener('pointerdown', e => { e.preventDefault(); if (g.running) tapped = true; });
     $('g-exit').addEventListener('click', close);
     $('g-sound').addEventListener('click', () => { sound = !sound; store.set('sound', sound ? 'on' : 'off'); label(); if (sound && !audio) try { audio = new AudioContext(); } catch { /* no sound */ } });
     const label = () => { $('g-sound').textContent = sound ? 'Sound on' : 'Sound off'; $('g-sound').setAttribute('aria-pressed', String(sound)); };
@@ -409,7 +447,9 @@ export function createArcade({ uniforms, origin, pulse, kick, glitch, changed })
         close,
         // pointer events from the canvas, with the spot on the ground already worked out
         point(kind, e, x, z) {
-            g.pointer.x = x; g.pointer.z = z;
+            if (!e.isPrimary) { if (kind === 'down' && game.deep && g.running) tapped = true; return; }
+            Object.assign(g.pointer, { x, z, u: e.clientX / innerWidth * 2 - 1, v: 1 - e.clientY / innerHeight * 2, touch: e.pointerType !== 'mouse' });
+            if (kind === 'down') { g.pointer.id++; if (game.deep && g.running && e.pointerType === 'mouse') tapped = true; }
             if (kind === 'leave' || kind === 'up' && e.pointerType !== 'mouse') g.pointer.on = false; else g.pointer.on = true;
             if (kind === 'down') { swipe = { x: e.clientX, y: e.clientY, used: false }; if (id === 'chain') tapped = { x, z }; }
             if (kind === 'move' && swipe) {
@@ -424,7 +464,9 @@ export function createArcade({ uniforms, origin, pulse, kick, glitch, changed })
                 swipe = null;
             }
         },
-        step(dt) { if (game) { g.time += dt; for (const b of bumps) b.z = 0; for (const o of objects) o.w = 0; game.step(g, dt); } },
+        get cam() { return g.cam; },
+        get deep() { return !!game?.deep; },
+        step(dt) { ink.n = 0; if (game) { g.time += dt; for (const b of bumps) b.z = 0; for (const o of objects) o.w = 0; game.step(g, dt); } },
 
         // the closest camera that keeps the whole arena on screen, under the top bar
         view(fov, aspect, top) {
