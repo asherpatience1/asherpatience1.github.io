@@ -1,14 +1,15 @@
 import { colossus } from './colossus.js';
 import { hexfront } from './hexfront.js';
+import { cover } from './cover.js';
 import { ink } from './ink.js';
 
-// Time-Killer: the machine that Hexfront and Colossus run on. The ground bends (uBump) and lights are swarms of the page's own
+// Games: the machine that they run on. The ground bends (uBump) and lights are swarms of the page's own
 // particles (uObj). theSite.js draws; the games only play.
 // Positions are x, z on the ground, measured from the middle of the arena.
 
 export const OBJECTS = 48, BUMPS = 64;
 
-const GAMES = { hexfront, colossus };
+const GAMES = { hexfront, cover, colossus };
 
 export function createArcade({ uniforms, origin, glitch, changed, small, project }) {
     const $ = id => document.getElementById(id);
@@ -72,6 +73,7 @@ export function createArcade({ uniforms, origin, glitch, changed, small, project
             v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(0.07, t + 0.012); v.gain.exponentialRampToValueAtTime(0.0001, t + len);
             o.connect(v).connect(audio.destination); o.start(t); o.stop(t + len + 0.05);
         },
+        pause(title, text, button) { if (this.running) { this.running = false; held.clear(); card(title, text, button); } },
         end(reason, text, button) {
             if (!this.running) return;
             this.running = false; this.over = true; endedAt = performance.now();
@@ -107,6 +109,7 @@ export function createArcade({ uniforms, origin, glitch, changed, small, project
         id = next; game = GAMES[id];
         document.body.classList.toggle('deep', !!game.deep);
         document.body.classList.toggle('table', !!game.table);
+        document.body.classList.toggle('console', !!game.render);
         document.body.classList.add('playing');
         $('game').hidden = false;
         setup(); showBest();
@@ -124,14 +127,15 @@ export function createArcade({ uniforms, origin, glitch, changed, small, project
         $('g-card').hidden = true;
         document.activeElement?.blur();
         g.running = true; tapped = false;
-        if (!game.table) g.tone(220, 0.15);
+        game.begin?.(g);
+        if (!game.table && !game.render) g.tone(220, 0.15);
     }
     function close() {
         if (!game) return;
         const was = id;
         game.stop?.();
         game = id = null; g.running = false; g.cam = null; held.clear(); clear(); g.scroll(0, 0); g.tags([]);
-        document.body.classList.remove('playing', 'deep', 'table');
+        document.body.classList.remove('playing', 'deep', 'table', 'console');
         showBest();
         $('game').hidden = true;
         changed();
@@ -159,7 +163,7 @@ export function createArcade({ uniforms, origin, glitch, changed, small, project
             if (g.running) tapped = true; else begin();
         }
     });
-    addEventListener('keyup', e => held.delete(e.code));
+    addEventListener('keyup', e => { held.delete(e.code); game?.keyup?.(g, e.code); });
     addEventListener('blur', () => held.clear());
 
     return {
@@ -167,6 +171,7 @@ export function createArcade({ uniforms, origin, glitch, changed, small, project
         close,
         // pointer events from the canvas, with the spot on the ground already worked out
         point(kind, e, x, z) {
+            if (game.input) return game.input(g, kind, e);
             if (!e.isPrimary) { if (kind === 'down' && game.deep && g.running) tapped = true; return; }
             Object.assign(g.pointer, { x, z, u: e.clientX / innerWidth * 2 - 1, v: 1 - e.clientY / innerHeight * 2, touch: e.pointerType !== 'mouse' });
             if (kind === 'down') { g.pointer.id++; if (game.deep && g.running && e.pointerType === 'mouse') tapped = true; }
@@ -175,7 +180,8 @@ export function createArcade({ uniforms, origin, glitch, changed, small, project
             if (kind === 'up' && !g.running) begin();
         },
         get cam() { return g.cam; },
-        get deep() { return !!game?.deep; },
+        get deep() { return !!(game?.deep || game?.input); },
+        draw(renderer, W, H) { if (!game?.render) return false; game.render(g, renderer, W, H); return true; },      // a game that draws itself
         step(dt) { ink.n = 0; if (game) { g.time += dt; for (const b of bumps) b.z = 0; for (const o of objects) o.w = 0; game.step(g, dt); } },
     };
 }

@@ -155,8 +155,15 @@ button.work::after { top: 23px; }
 #g-new:hover { color: var(--white); }
 .deep #g-say { top: 128px; font-size: 24px; }
 
+/* Duck and Cover: its numbers are drawn in the same big dots as the picture */
+#d-hud { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.console #c { cursor: none; touch-action: none; }
+.console .brand { display: none; }
+.console #g-bar button { color: var(--white); text-shadow: 0 1px 4px #000, 0 0 10px #000; }
+.console #g-card { background: rgba(6, 8, 16, .82); padding: 34px 26px; }
+
 /* Hexfront: traits on the left, players on the right, the shop along the bottom */
-.table #g-bar p { display: none; }
+.table #g-bar p, .console #g-bar p { display: none; }
 .table #g-say { top: 64px; font-size: 24px; text-shadow: 0 0 12px #000, 0 0 24px #6f93f5; }
 #hex button { border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 #hex ul, #hex ol { margin: 0; padding: 0; list-style: none; }
@@ -274,20 +281,20 @@ button.work::after { top: 23px; }
 }
 /* small screens: Colossus on top, the others as a 2 x 2 block */
 @media (max-width: 760px), (max-aspect-ratio: 1/1), (max-height: 520px) {
-    #s-timekiller.on { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
-    #s-timekiller h2, #s-timekiller .lead, #s-timekiller [data-game=colossus] { grid-column: 1 / -1; }
+    #s-games.on { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
+    #s-games h2, #s-games .lead, #s-games [data-game=colossus] { grid-column: 1 / -1; }
     .deep #g-ship { top: 70px; }
     #g-tags p { width: 108px; }
     #g-tags strong { font-size: 16px; }
     #g-tags span { font-size: 13.5px; }
     .deep #g-power { width: 124px; right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); }
-    #s-timekiller .lead { display: none; }
-    #s-timekiller .work { min-height: 62px; padding: 10px 20px 10px 0; }
-    #s-timekiller .work strong { font-size: 18px; white-space: nowrap; }
-    #s-timekiller .work span { display: none; }
-    #s-timekiller .work em { position: static; font-size: 14px; }
-    #s-timekiller .work em:empty::before { content: "Play"; }
-    #s-timekiller .work::after { right: 4px; top: 20px; }
+    #s-games .lead { display: none; }
+    #s-games .work { min-height: 62px; padding: 10px 20px 10px 0; }
+    #s-games .work strong { font-size: 18px; white-space: nowrap; }
+    #s-games .work span { display: none; }
+    #s-games .work em { position: static; font-size: 14px; }
+    #s-games .work em:empty::before { content: "Play"; }
+    #s-games .work::after { right: 4px; top: 20px; }
 }
 /* Hexfront on phones and narrow windows: players in a strip, traits in a row, the panel as a sheet */
 @media (max-width: 1080px) { #h-bar .tell { display: none; } }
@@ -319,6 +326,6 @@ button.work::after { top: 23px; }
 }
 @media (prefers-reduced-motion: reduce) { #h-shop .own::after { opacity: .5; } }
 @media (max-width: 860px) { .playing .brand h1 { display: none; } }
-@media (max-width: 380px) { #g-bar .extra { display: none; } #s-timekiller .work strong { font-size: 16.5px; } }
-@media (max-height: 520px) and (min-aspect-ratio: 1/1) { .deep #g-ship { top: 48px; width: 46vw; } .deep #g-say { top: 72px; font-size: 20px; } #s-timekiller .work { min-height: 0; padding: 5px 20px 5px 0; } #g-bar { top: 4px; height: 40px; } #g-card { padding: 20px 0; } #g-card p { margin-bottom: 14px; } }
+@media (max-width: 380px) { #g-bar .extra { display: none; } #s-games .work strong { font-size: 16.5px; } }
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) { .deep #g-ship { top: 48px; width: 46vw; } .deep #g-say { top: 72px; font-size: 20px; } #s-games .work { min-height: 0; padding: 5px 20px 5px 0; } #g-bar { top: 4px; height: 40px; } #g-card { padding: 20px 0; } #g-card p { margin-bottom: 14px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

@@ -13,11 +13,11 @@ const NODES = {
     skills:  { pos: [-14, -7], base: 1.27, mound: 1.0, plateau: 1, well: 0, look: 2.1, cam: [0, 5.6],  size: [7.6, 5.0], gain: 0.3 },
     projects: { pos: [  0, 15], base: 0.9,  mound: 0,   well: 1, look: -0.5, cam: [0, 7.2],  size: [8.4, 5.8], gain: 0.55 },
     contact: { pos: [ 14, -7], base: 1.5,  mound: 1.2, well: 0, look: 3.4, cam: [0, 4.2],  size: [4.8, 4.8], gain: 0.2 },
-    timekiller: { pos: [-17, 10], base: 1.35, mound: 1.2, well: 0, look: 3.35, cam: [0, 4.0], size: [4.6, 4.9], gain: 0.24 },
+    games: { pos: [-17, 10], base: 1.35, mound: 1.2, well: 0, look: 3.35, cam: [0, 4.0], size: [4.6, 4.9], gain: 0.24 },
 };
 const IDS = Object.keys(NODES);
-const ORDER = ['about', 'skills', 'projects', 'timekiller', 'contact'];       // as in the menu; IDS order is what the shaders know
-const TITLES = { about: 'About', skills: 'Skills', projects: 'Projects', timekiller: 'Time-Killer', contact: 'Contact' };
+const ORDER = ['about', 'skills', 'projects', 'games', 'contact'];       // as in the menu; IDS order is what the shaders know
+const TITLES = { about: 'About', skills: 'Skills', projects: 'Projects', games: 'Games', contact: 'Contact' };
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const small = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
@@ -185,7 +185,7 @@ function voidShape() {
     });
 }
 
-// TIME-KILLER: an hourglass. x = order in which a grain falls, y and z = random, w = part + brightness:
+// GAMES: an hourglass. x = order in which a grain falls, y and z = random, w = part + brightness:
 // 0..1 sand, 1..2 glass, 2..3 the two rims
 function hourglassShape() {
     return texture(i => {
@@ -593,7 +593,7 @@ const inkGeometry = new THREE.BufferGeometry();
 inkGeometry.setAttribute('position', new THREE.BufferAttribute(ink.pos, 3).setUsage(35048));         // 35048: changes every frame
 inkGeometry.setAttribute('ink', new THREE.BufferAttribute(ink.col, 4).setUsage(35048));
 const inked = new THREE.Points(inkGeometry, new THREE.ShaderMaterial({
-    uniforms: { uScale: cloud.material.uniforms.uScale, uAt: { value: new THREE.Vector3(NODES.timekiller.pos[0], 0, NODES.timekiller.pos[1]) } },
+    uniforms: { uScale: cloud.material.uniforms.uScale, uAt: { value: new THREE.Vector3(NODES.games.pos[0], 0, NODES.games.pos[1]) } },
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */`
     attribute vec4 ink;                 // colour, size
@@ -737,9 +737,9 @@ function depart(id) {
     current = id;
 }
 
-// the games in TIME-KILLER
+// the games
 const arcade = createArcade({
-    uniforms: world, origin: NODES.timekiller.pos,
+    uniforms: world, origin: NODES.games.pos,
     glitch: power => { if (!calm) glitch = power; },
     changed: layout,
     small,
@@ -770,7 +770,7 @@ function movePointer(e) {
     pointer.over = true; pointer.moved = 1;
 }
 function toGame(kind, e) {                       // where on the ground, for the games
-    const [x, z] = NODES.timekiller.pos;
+    const [x, z] = NODES.games.pos;
     ray.setFromCamera(pointer.ndc, camera);
     if (ray.ray.intersectPlane(ground, hit)) arcade.point(kind, e, hit.x - x, hit.z - z);
     else if (arcade.deep) arcade.point(kind, e, 0, 0);        // above the horizon
@@ -877,6 +877,7 @@ function frame(now) {
     if (current === 'about') stepClip(dt);
     const playing = arcade.playing;
     arcade.step(dt);
+    if (arcade.draw(renderer, W, H)) return;
     playT = playing ? playT + dt : 0;
     inkGeometry.setDrawRange(0, ink.n);
     for (const [name, size] of [['position', 3], ['ink', 4]]) { const a = inkGeometry.attributes[name]; a.clearUpdateRanges(); a.addUpdateRange(0, ink.n * size); a.needsUpdate = true; }
@@ -974,7 +975,7 @@ async function start() {
     document.fonts.ready.then(layout);
 
     const [about, contact] = await Promise.all([typingShape(), globeShape()]);
-    shapes = { about, skills: scanShape(), projects: voidShape(), contact, timekiller: hourglassShape() };
+    shapes = { about, skills: scanShape(), projects: voidShape(), contact, games: hourglassShape() };
 
     const gl = renderer.getContext();
     const type = gl.getExtension('EXT_color_buffer_float') ? THREE.FloatType : THREE.HalfFloatType;
