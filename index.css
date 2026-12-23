@@ -100,6 +100,21 @@ dd { color: var(--white); }
 button.work { width: 100%; padding: 12px 40px 12px 0; border-width: 1px 0 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 button.work em { position: absolute; right: 40px; top: 15px; color: var(--dim); font-size: 15px; font-style: normal; font-variant-numeric: tabular-nums; }
 button.work::after { top: 23px; }
+/* the games as cards to pick from: a screenshot with the title under it */
+.picks { display: grid; grid-template-columns: repeat(2, minmax(0, 210px)); gap: 16px; }
+.pick {
+    --k: #6f93f5; position: relative; display: flex; flex-direction: column; aspect-ratio: 2 / 3; overflow: hidden; padding: 0;
+    border: 1px solid var(--line); border-bottom: 3px solid var(--k); background: linear-gradient(rgba(14, 20, 44, .95), rgba(8, 11, 26, .95));
+    color: inherit; font: inherit; text-align: left; cursor: pointer; transition: transform .25s, box-shadow .25s, border-color .25s;
+}
+.pick.cover { --k: #f08a3c; }
+.pick img { flex: 1; min-height: 0; width: 100%; height: auto; object-fit: cover; filter: saturate(.85) brightness(.85); transition: filter .25s; }
+.pick strong { padding: 10px 12px 0; color: var(--white); font-size: 19px; font-weight: 350; font-stretch: 112%; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pick span { padding: 0 12px 11px; color: var(--dim); font-size: 14px; line-height: 1.35; white-space: nowrap; }
+.pick em { position: absolute; top: 8px; right: 8px; padding: 2px 8px; background: rgba(6, 10, 24, .82); color: var(--white); font-size: 13px; font-style: normal; font-variant-numeric: tabular-nums; }
+.pick em:empty { display: none; }
+.pick:hover, .pick:focus-visible { transform: translateY(-4px); border-color: var(--k); box-shadow: 0 12px 34px rgba(0, 0, 0, .6), 0 0 24px color-mix(in srgb, var(--k) 40%, transparent); }
+.pick:hover img, .pick:focus-visible img { filter: none; }
 .note { padding-top: 14px; border-top: 1px solid var(--line); color: var(--dim); font-size: 15px; }
 
 .mail {
@@ -262,17 +277,20 @@ button.work::after { top: 23px; }
     dt, dd { padding: 6px 0; }
     #hint { display: none; }
 }
-/* small screens: the games side by side */
+/* small screens: smaller cards, sized by height so they fit the shorter panel */
 @media (max-width: 760px), (max-aspect-ratio: 1/1), (max-height: 520px) {
-    #s-games.on { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
-    #s-games h2, #s-games .lead { grid-column: 1 / -1; }
     #s-games .lead { display: none; }
-    #s-games .work { min-height: 62px; padding: 10px 20px 10px 0; }
-    #s-games .work strong { font-size: 18px; white-space: nowrap; }
-    #s-games .work span { display: none; }
-    #s-games .work em { position: static; font-size: 14px; }
-    #s-games .work em:empty::before { content: "Play"; }
-    #s-games .work::after { right: 4px; top: 20px; }
+    .picks { grid-template-columns: repeat(2, minmax(0, min(190px, 19vh))); gap: 12px; }
+    .pick strong { padding: 7px 9px 1px; font-size: 16px; }
+    .pick span { display: none; }
+    .pick em:empty::before { content: "Play"; }
+}
+/* a phone on its side: too short for tall cards, so they lose the 2:3 shape */
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+    .picks { grid-template-columns: repeat(2, minmax(0, 160px)); }
+    .pick { aspect-ratio: auto; }
+    .pick img { flex: none; height: 34vh; }
+    .pick strong { font-size: 14.5px; }
 }
 /* Hexfront on phones and narrow windows: players in a strip, traits in a row, the panel as a sheet */
 @media (max-width: 1080px) { #h-bar .tell { display: none; } }
@@ -303,5 +321,5 @@ button.work::after { top: 23px; }
     #h-pick div { grid-template-columns: repeat(3, 1fr); } .table #g-say { top: 46px; right: 250px; } .table #g-bar { right: 10px; }
 }
 @media (max-width: 860px) { .playing .brand h1 { display: none; } }
-@media (max-width: 380px) { #g-bar .extra { display: none; } #s-games .work strong { font-size: 16.5px; } }
-@media (max-height: 520px) and (min-aspect-ratio: 1/1) { #s-games .work { min-height: 0; padding: 5px 20px 5px 0; } #g-bar { top: 4px; height: 40px; } #g-card { padding: 20px 0; } #g-card p { margin-bottom: 14px; } }
+@media (max-width: 380px) { #g-bar .extra { display: none; } .pick strong { font-size: 14.5px; } }
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) { #g-bar { top: 4px; height: 40px; } #g-card { padding: 20px 0; } #g-card p { margin-bottom: 14px; } }
